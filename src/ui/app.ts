@@ -5,7 +5,6 @@ import { activeFurniture, cloneProject, createEmptyProject, type Project, type T
 import { type ChangeKind, Store } from '../core/store';
 import defaultProjectJson from '../data/default-project.json';
 import { Interaction2D } from '../editors/interaction2d';
-import { duplicateFurniture } from '../models/furniture';
 import { roomCentroid } from '../models/room';
 import { Renderer2D } from '../renderers/renderer2d';
 import type { CameraPreset, Quality3D, Renderer3D } from '../renderers/renderer3d';
@@ -148,14 +147,12 @@ export class App {
 
   private renderBottombar(): void {
     const ui = this.store.ui;
-    const edit = ui.mode === 'edit';
     clear(this.bottombar);
     const b = (ic: string, label: string, onClick: () => void, active = false) =>
       button(h('span', { class: 'bb' }, icon(ic, 22), h('span', { class: 'bb-label' }, label)), onClick, { class: `bb-btn${active ? ' active' : ''}` });
     put(
       this.bottombar,
       b('list', '목록', () => this.togglePanel('list'), ui.panel === 'list'),
-      edit ? b('plus', '가구 추가', () => this.togglePanel('add'), ui.panel === 'add') : null,
       b('ruler', '측정', () => this.setTool(ui.tool === 'measure' ? 'select' : 'measure'), ui.tool === 'measure'),
       b('fit', '전체 보기', () => this.fitAll()),
     );
@@ -275,7 +272,7 @@ export class App {
   }
 
   // ───────────── 패널 (메뉴/목록/가구추가) ─────────────
-  private togglePanel(panel: 'list' | 'add' | 'settings'): void {
+  private togglePanel(panel: 'list' | 'settings'): void {
     this.store.setUI({ panel: this.store.ui.panel === panel ? 'none' : panel });
   }
 
@@ -285,8 +282,8 @@ export class App {
     this.root.querySelector('.app')?.classList.toggle('show-list', ui.panel === 'list');
     if (ui.panel === 'none' || ui.panel === 'list') return;
     const close = () => this.store.setUI({ panel: 'none' });
-    const body = ui.panel === 'add' ? this.addPanel() : this.settingsPanel();
-    const title = ui.panel === 'add' ? '가구 추가' : '메뉴 · 설정';
+    const body = this.settingsPanel();
+    const title = '메뉴 · 설정';
     this.panelHost.append(
       h(
         'div',
@@ -294,10 +291,6 @@ export class App {
         h('div', { class: `panel panel-${ui.panel}`, role: 'dialog', 'aria-label': title }, h('div', { class: 'panel-head' }, h('h2', null, title), button(icon('close'), close, { class: 'icon-btn', title: '닫기' })), body),
       ),
     );
-  }
-
-  private addPanel(): HTMLElement {
-    return h('div', { class: 'panel-body' }, h('p', { class: 'muted small' }, '현재 화면 가운데에 추가됩니다. 추가 후 끌어서 옮기거나 숫자로 위치를 입력하세요.'), this.sidebar.presetGrid());
   }
 
   private settingsPanel(): HTMLElement {
@@ -383,7 +376,7 @@ export class App {
           h('li', null, '한 손가락/마우스 드래그: 화면 이동 (편집 모드에서 가구 위라면 가구 이동)'),
           h('li', null, '두 손가락: 확대/축소·이동, 마우스 휠/트랙패드 핀치: 확대/축소'),
           h('li', null, '3D: 한 손가락 회전, 두 손가락 확대·이동. 편집 모드에서만 가구를 끌 수 있습니다'),
-          h('li', null, '단축키: Ctrl+Z / Ctrl+Shift+Z, Delete 삭제, Ctrl+D 복제, R 회전, 방향키 10mm 이동(Shift 100mm), M 측정, F 전체 보기, Esc 선택 해제'),
+          h('li', null, '단축키: Ctrl+Z / Ctrl+Shift+Z, Delete 삭제, R 회전, 방향키 10mm 이동(Shift 100mm), M 측정, F 전체 보기, Esc 선택 해제'),
           h('li', null, 'Alt(Option) 키를 누른 채 끌면 스냅 없이 이동합니다'),
         ),
       ),
@@ -862,13 +855,6 @@ export class App {
       if (e.key.toLowerCase() === 'm' && !mod) return this.setTool(st.ui.tool === 'measure' ? 'select' : 'measure');
       if (e.key.toLowerCase() === 'f' && !mod) return this.fitAll();
       if (!f || st.ui.mode !== 'edit') return;
-      if (mod && e.key.toLowerCase() === 'd') {
-        e.preventDefault();
-        const c = duplicateFurniture(f);
-        st.commit('가구 복제', (p) => activeFurniture(p).push(c));
-        st.select({ kind: 'furniture', id: c.id });
-        return;
-      }
       if (f.locked) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();

@@ -9,8 +9,6 @@ import {
   ROOM_TYPE_LABEL,
   uid,
 } from '../core/project';
-import { PRESETS } from '../furniture/presets';
-import { createFurniture } from '../models/furniture';
 import { roomAreaM2 } from '../models/room';
 import { confirmDialog, promptDialog } from './dialogs';
 import { clear, h, put } from './dom';
@@ -192,40 +190,9 @@ export class Sidebar {
     }
     this.body.append(
       scenarioBox,
-      h('h3', { class: 'side-h' }, '가구 추가'),
-      this.presetGrid(),
       h('h3', { class: 'side-h' }, `배치된 가구 (${sc.furniture.length})`),
-      sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다.'),
+      sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다. 가구는 작성자가 사진을 보고 추가합니다.'),
     );
-  }
-
-  /** 프리셋 버튼 그리드 (모바일 "가구 추가" 패널에서도 사용) */
-  presetGrid(): HTMLElement {
-    const { store } = this.ctx;
-    const grid = h('div', { class: 'preset-grid' });
-    for (const pr of PRESETS) {
-      grid.append(
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'preset',
-            title: `${pr.w}×${pr.d}×${pr.h}mm`,
-            onclick: () => {
-              const c = this.ctx.viewCenter();
-              const f = createFurniture(pr, Math.round(c.x / 50) * 50, Math.round(c.y / 50) * 50);
-              store.commit(`${pr.name} 추가`, (pp) => activeScenario(pp).furniture.push(f));
-              store.setUI({ mode: 'edit' });
-              store.select({ kind: 'furniture', id: f.id });
-              this.ctx.closePanels();
-            },
-          },
-          h('span', { class: 'swatch', style: `background:${pr.color}` }),
-          h('span', null, pr.name),
-        ),
-      );
-    }
-    return grid;
   }
 
   private renderFixtures(): void {

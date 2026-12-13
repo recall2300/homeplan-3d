@@ -21,7 +21,7 @@ export interface UIState {
   /** 구조(벽/꼭짓점) 드래그 편집 허용 */
   structureEdit: boolean;
   sheetOpen: boolean;
-  panel: 'none' | 'list' | 'add' | 'settings';
+  panel: 'none' | 'list' | 'settings';
 }
 
 export type ChangeKind = 'project' | 'selection' | 'ui' | 'replace';

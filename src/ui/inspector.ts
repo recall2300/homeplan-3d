@@ -18,7 +18,7 @@ import {
   WALL_KIND_LABEL,
 } from '../core/project';
 import type { Store } from '../core/store';
-import { duplicateFurniture, isIgnoredPair, stackOn } from '../models/furniture';
+import { isIgnoredPair, stackOn } from '../models/furniture';
 import { createOpening, doorClearanceArea } from '../models/opening';
 import { roomAreaM2, roomAt, roomSize } from '../models/room';
 import {
@@ -365,11 +365,6 @@ export class Inspector {
         'div',
         { class: 'btn-row' },
         button(h('span', null, icon('rotate', 18), ' 90°'), () => upd('가구 회전', (x) => (x.rotation = (x.rotation + 90) % 360)), { disabled: lockDis, title: '90도 회전 (R)' }),
-        button(h('span', null, icon('copy', 18), ' 복제'), () => {
-          const c = duplicateFurniture(f);
-          this.commit('가구 복제', (pp) => activeFurniture(pp).push(c));
-          store.select({ kind: 'furniture', id: c.id });
-        }, { title: '복제 (Ctrl+D)' }),
         button(h('span', null, icon(f.locked ? 'lock' : 'unlock', 18), f.locked ? ' 잠금 해제' : ' 잠금'), () => upd('가구 잠금', (x) => (x.locked = !x.locked))),
         button(h('span', null, icon('trash', 18), ' 삭제'), () => {
           this.commit('가구 삭제', (pp) => {
