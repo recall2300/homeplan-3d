@@ -109,7 +109,7 @@ export function structureIssues(p: Project): Issue[] {
     if (w.length.status === 'measured' && Math.abs(L - w.length.value) > 1) {
       issues.push({
         severity: 'warning',
-        message: `벽 실측 길이 ${Math.round(w.length.value)}mm 와 현재 형상 ${Math.round(L)}mm 가 다릅니다`,
+        message: `벽 실측 ${Math.round(w.length.value).toLocaleString()}mm인데 도면은 ${Math.round(L).toLocaleString()}mm — 다른 실측값과 함께 맞출 수 없습니다. 줄자로 다시 재거나, 틀린 쪽을 ‘추정값’으로 바꾸세요`,
         refs: [{ kind: 'wall', id: w.id }],
       });
     }
@@ -119,7 +119,7 @@ export function structureIssues(p: Project): Issue[] {
       if (o.offset.value < -0.5 || o.offset.value + o.width.value > L + 0.5) {
         issues.push({
           severity: 'warning',
-          message: `${o.name ?? (o.type === 'window' ? '창문' : '문')}이(가) 벽 범위(${Math.round(L)}mm)를 벗어납니다`,
+          message: `${o.name ?? (o.type === 'window' ? '창문' : '문')}: 벽 길이(${Math.round(L).toLocaleString()}mm) 밖으로 나가 있습니다 — 실측한 위치·폭이 벽과 맞지 않습니다. 벽 길이나 위치·폭을 다시 확인하세요`,
           refs: [{ kind: 'opening', id: o.id }],
         });
       }
@@ -162,14 +162,14 @@ export function structureIssues(p: Project): Issue[] {
     if (r.innerWidth.status === 'measured' && Math.abs(s.innerWidth - r.innerWidth.value) > 1) {
       issues.push({
         severity: 'warning',
-        message: `${r.name}: 실측 가로 ${Math.round(r.innerWidth.value)}mm ≠ 현재 ${Math.round(s.innerWidth)}mm`,
+        message: `${r.name}: 실측 가로 ${Math.round(r.innerWidth.value).toLocaleString()}mm인데 도면은 ${Math.round(s.innerWidth).toLocaleString()}mm — 다른 실측값과 함께 맞출 수 없습니다. 줄자로 다시 확인하세요`,
         refs: [{ kind: 'room', id: r.id }],
       });
     }
     if (r.innerDepth.status === 'measured' && Math.abs(s.innerDepth - r.innerDepth.value) > 1) {
       issues.push({
         severity: 'warning',
-        message: `${r.name}: 실측 세로 ${Math.round(r.innerDepth.value)}mm ≠ 현재 ${Math.round(s.innerDepth)}mm`,
+        message: `${r.name}: 실측 세로 ${Math.round(r.innerDepth.value).toLocaleString()}mm인데 도면은 ${Math.round(s.innerDepth).toLocaleString()}mm — 다른 실측값과 함께 맞출 수 없습니다. 줄자로 다시 확인하세요`,
         refs: [{ kind: 'room', id: r.id }],
       });
     }

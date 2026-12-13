@@ -57,7 +57,7 @@ describe('벽 편집 / 공유 꼭짓점', () => {
     p.walls[0].length = { value: 3100, status: 'measured' };
     syncWallLengths(p);
     expect(p.walls[0].length.value).toBe(3100); // 실측값 유지
-    expect(structureIssues(p).some((i) => i.message.includes('실측 길이'))).toBe(true);
+    expect(structureIssues(p).some((i) => i.message.includes('벽 실측 3,100mm'))).toBe(true);
   });
 
   it('벽 분할 시 개구부 재배정 및 방 폴리곤에 꼭짓점 삽입', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { structureIssues } from '../src/core/constraints';
-import { applySolve, solveMeasurements } from '../src/core/measure-solver';
+import { applySolve, planReconcile, solveMeasurements } from '../src/core/measure-solver';
 import { polygonArea } from '../src/core/geometry';
 import type { Project } from '../src/core/project';
 import { roomPolygon, roomSize } from '../src/models/room';
@@ -122,3 +122,43 @@ describe('실측값 입력 오류 방지', () => {
     expect(r.moves.size).toBe(0);
   });
 });
+
+describe('앱을 열 때 자동 정리 (planReconcile)', () => {
+  it('사용자 상황 재현: 안방 실측 3590 미반영 + 벽보다 넓은 발코니 창 → 경고 없음', () => {
+    const p = loadDefault();
+    const master = p.rooms.find((r) => r.id === 'room_master')!;
+    master.innerWidth = { value: 3590, status: 'measured' };
+    const win = p.openings.find((o) => o.name === '발코니 창')!;
+    const wall = p.walls.find((w) => w.id === win.wallId)!;
+    win.width.value = Math.round(wallGeom(p, wall).length) + 300; // 벽보다 넓음
+    const before = structureIssues(p).map((i) => i.message);
+    expect(before.some((m) => m.includes('안방') && m.includes('3,590'))).toBe(true);
+    expect(before.some((m) => m.includes('발코니 창'))).toBe(true);
+
+    const plan = applyReconcile(p);
+    expect(plan).not.toBeNull();
+    const after = structureIssues(p).map((i) => i.message);
+    expect(after.filter((m) => m.includes('안방') || m.includes('발코니 창'))).toEqual([]);
+    expect(roomSize(p, p.rooms.find((r) => r.id === 'room_master')!).innerWidth).toBeCloseTo(3590, 0);
+  });
+
+  it('정리할 것이 없으면 아무것도 안 함', () => {
+    expect(planReconcile(loadDefault())).toBeNull();
+  });
+
+  it('실측 완료된 창 폭은 줄이지 않고 경고로 남김', () => {
+    const p = loadDefault();
+    const win = p.openings.find((o) => o.name === '발코니 창')!;
+    const wall = p.walls.find((w) => w.id === win.wallId)!;
+    win.width = { value: Math.round(wallGeom(p, wall).length) + 300, status: 'measured' };
+    applyReconcile(p);
+    expect(win.width.status).toBe('measured');
+    expect(structureIssues(p).some((i) => i.message.includes('발코니 창'))).toBe(true);
+  });
+});
+
+function applyReconcile(p: Project) {
+  const plan = planReconcile(p);
+  plan?.apply(p);
+  return plan;
+}

@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { cloneProject, type Project } from './core/project';
 import { fixDressroomFromPhotos } from './core/fixes';
+import { planReconcile } from './core/measure-solver';
 import { browserKV, decideShared, fetchSharedProject, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, confirmDialog, toast } from './ui/dialogs';
@@ -71,6 +72,12 @@ async function boot(): Promise<void> {
     } else {
       writeSharedMeta(kv, shared, null);
     }
+  }
+  // 도면과 다른 실측값·벽 밖으로 나간 문/창문 자동 정리 (되돌리기 가능)
+  const rec = planReconcile(app.store.project);
+  if (rec) {
+    app.store.commit('실측값 자동 반영', (p) => rec.apply(p));
+    setTimeout(() => toast(`${rec.summary.join(' · ')} (되돌리기 Ctrl+Z)`, 6000), fixPreview.length ? 7200 : 0);
   }
   registerServiceWorker();
   requestPersistentStorage();

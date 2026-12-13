@@ -312,10 +312,88 @@ export function applySolve(p: Project, r: SolveResult, priority?: SizeTarget, pr
       }
     }
   }
+  fitOpeningsToWalls(p);
   syncWallLengths(p);
   for (const room of p.rooms) {
     const s = roomSize(p, room);
     if (room.innerWidth.status !== 'measured') room.innerWidth.value = Math.round(s.innerWidth);
     if (room.innerDepth.status !== 'measured') room.innerDepth.value = Math.round(s.innerDepth);
   }
+}
+
+/**
+ * 문·창문을 벽 안에 맞춤 (실측 완료 값은 유지).
+ * 위치가 추정값이면 벽 안으로 옮기고, 그래도 벽보다 넓으면 폭(추정값일 때만)을 벽에 맞게 줄인다.
+ * 반환: 바뀐 개구부 이름 목록
+ */
+export function fitOpeningsToWalls(p: Project): string[] {
+  const changed: string[] = [];
+  const MARGIN = 50;
+  for (const o of p.openings) {
+    const w = p.walls.find((x) => x.id === o.wallId);
+    if (!w) continue;
+    const L = wallGeom(p, w).length;
+    if (o.offset.value >= -0.5 && o.offset.value + o.width.value <= L + 0.5) continue;
+    const before = `${o.offset.value}/${o.width.value}`;
+    if (o.width.value > L - MARGIN * 2 && o.width.status !== 'measured') {
+      o.width = { value: Math.max(300, Math.round(L - MARGIN * 2)), status: o.width.status };
+    }
+    if (o.offset.status !== 'measured') {
+      o.offset = { value: Math.round(Math.max(0, Math.min(L - o.width.value, o.offset.value))), status: o.offset.status };
+    }
+    if (`${o.offset.value}/${o.width.value}` !== before) changed.push(o.name ?? (o.type === 'window' ? '창문' : '문'));
+  }
+  return changed;
+}
+
+/** 도면과 다른 '실측 완료' 치수 목록 */
+export function measurementMismatches(p: Project): string[] {
+  const out: string[] = [];
+  for (const w of p.walls) {
+    if (w.length.status === 'measured' && Math.abs(wallGeom(p, w).length - w.length.value) > 1) out.push(`벽 ${w.id}`);
+  }
+  for (const r of p.rooms) {
+    if (roomPolygon(p, r).length < 3) continue;
+    const s = roomSize(p, r);
+    if (r.innerWidth.status === 'measured' && Math.abs(s.innerWidth - r.innerWidth.value) > 1) out.push(`${r.name} 가로`);
+    if (r.innerDepth.status === 'measured' && Math.abs(s.innerDepth - r.innerDepth.value) > 1) out.push(`${r.name} 세로`);
+  }
+  return out;
+}
+
+/**
+ * 앱을 열 때 정리: 도면과 다른 실측값을 반영하고 문·창문을 벽에 맞춘다.
+ * 아무것도 할 게 없으면 null. 적용은 호출 측에서 store.commit 안에서 apply() 호출.
+ */
+export function planReconcile(p: Project): { summary: string[]; apply: (q: Project) => void } | null {
+  const mism = measurementMismatches(p);
+  const solve = mism.length ? solveMeasurements(p) : null;
+  const useSolve = !!solve && solve.ok && solve.moves.size > 0;
+  const outOfRange = (q: Project) =>
+    q.openings.filter((o) => {
+      const w = q.walls.find((x) => x.id === o.wallId);
+      if (!w) return false;
+      const L = wallGeom(q, w).length;
+      return o.offset.value < -0.5 || o.offset.value + o.width.value > L + 0.5;
+    });
+  const badBefore = outOfRange(p).map((o) => o.id);
+  const probe = cloneProject(p);
+  if (useSolve) applySolve(probe, solve!);
+  fitOpeningsToWalls(probe);
+  const stillBad = new Set(outOfRange(probe).map((o) => o.id));
+  const fitted = badBefore.filter((id) => !stillBad.has(id)).map((id) => {
+    const o = p.openings.find((x) => x.id === id)!;
+    return o.name ?? (o.type === 'window' ? '창문' : '문');
+  });
+  const summary: string[] = [];
+  if (useSolve) summary.push(`실측값 ${mism.length}개를 도면에 반영`);
+  if (fitted.length) summary.push(`${[...new Set(fitted)].join(', ')} 위치·폭을 벽에 맞춤`);
+  if (!summary.length) return null;
+  return {
+    summary,
+    apply: (q) => {
+      if (useSolve) applySolve(q, solve!);
+      fitOpeningsToWalls(q);
+    },
+  };
 }
