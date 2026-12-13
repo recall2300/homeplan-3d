@@ -130,6 +130,7 @@ const DEFAULT_BOX: Record<string, Box> = {
   room_living: { minX: 4100, minY: 4150, maxX: 8350, maxY: 9000 },
   room_hall: { minX: 8350, minY: 4350, maxX: 12750, maxY: 5750 },
   room_utility2: { minX: 8200, minY: 750, maxX: 10450, maxY: 1950 },
+  room_bed1: { minX: 8350, minY: 5750, maxX: 11300, maxY: 8850 },
 };
 
 interface PhotoFixture {
@@ -298,7 +299,31 @@ export function fixLivingKitchenFromPhotos(p: Project): string[] {
   return changes;
 }
 
+/** 작은방1 묶음 (스위치가 없을 때 한 번 추가) */
+const PHOTO_BED1: PhotoFixture[] = [
+  { room: 'room_bed1', ax: 'min', ay: 'min', name: '작은방1 스위치', type: 'switch', r: [9570, 5800, 9650, 5820], z: 1080, h: 80, color: SW },
+  { room: 'room_bed1', ax: 'min', ay: 'min', name: '작은방1 온도조절기', type: 'other', r: [9560, 5800, 9660, 5820], z: 1300, h: 100, color: '#b9c0c6' },
+  { room: 'room_bed1', ax: 'min', ay: 'max', name: '작은방1 콘센트 (서쪽 벽, 랜·TV 단자)', type: 'outlet', r: [8400, 7820, 8420, 7980], z: 250, h: 90, color: OUT },
+  { room: 'room_bed1', ax: 'max', ay: 'min', name: '작은방1 콘센트 (동쪽 벽, 단자)', type: 'outlet', r: [11230, 6920, 11250, 7080], z: 250, h: 90, color: OUT },
+];
+
+/** 사진 확인(2026-12): 작은방1 — 큰 창(바닥 가까이~천장 아래), 스위치·온도조절기·콘센트 */
+export function fixBed1FromPhotos(p: Project): string[] {
+  const changes: string[] = [];
+  const win = p.openings.find((o) => o.name === '작은방1 창' && o.type === 'window');
+  if (win && win.sill.status !== 'measured' && win.height.status !== 'measured' && win.sill.value === 900 && win.height.value === 1200) {
+    win.sill = { value: 550, status: 'estimated' };
+    win.height = { value: 1650, status: 'estimated' };
+    changes.push('작은방1 창 높이 수정');
+  }
+  if (!p.fixtures.some((f) => f.name === PHOTO_BED1[0].name)) {
+    const n = addPhotoFixtures(p, PHOTO_BED1);
+    if (n) changes.push(`작은방1 스위치·콘센트 등 ${n}개 추가`);
+  }
+  return changes;
+}
+
 /** 시작 시 적용하는 사진 기준 보정 전체 */
 export function applyPhotoFixes(p: Project): string[] {
-  return [...fixDressroomFromPhotos(p), ...fixLivingKitchenFromPhotos(p)];
+  return [...fixDressroomFromPhotos(p), ...fixLivingKitchenFromPhotos(p), ...fixBed1FromPhotos(p)];
 }

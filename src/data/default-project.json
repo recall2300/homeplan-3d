@@ -2194,11 +2194,11 @@
         "status": "estimated"
       },
       "height": {
-        "value": 1200,
+        "value": 1650,
         "status": "estimated"
       },
       "sill": {
-        "value": 900,
+        "value": 550,
         "status": "estimated"
       },
       "hinge": "end",
@@ -2802,6 +2802,62 @@
       "h": 150,
       "rotation": 0,
       "color": "#b8b8b8",
+      "status": "estimated"
+    },
+    {
+      "id": "fx42",
+      "type": "other",
+      "name": "작은방1 온도조절기",
+      "x": 9610,
+      "y": 5810,
+      "z": 1300,
+      "w": 100,
+      "d": 20,
+      "h": 100,
+      "rotation": 0,
+      "color": "#b9c0c6",
+      "status": "estimated"
+    },
+    {
+      "id": "fx43",
+      "type": "switch",
+      "name": "작은방1 스위치",
+      "x": 9610,
+      "y": 5810,
+      "z": 1080,
+      "w": 80,
+      "d": 20,
+      "h": 80,
+      "rotation": 0,
+      "color": "#c9c9c9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx44",
+      "type": "outlet",
+      "name": "작은방1 콘센트 (서쪽 벽, 랜·TV 단자)",
+      "x": 8410,
+      "y": 7900,
+      "z": 250,
+      "w": 20,
+      "d": 160,
+      "h": 90,
+      "rotation": 0,
+      "color": "#e9e9e6",
+      "status": "estimated"
+    },
+    {
+      "id": "fx45",
+      "type": "outlet",
+      "name": "작은방1 콘센트 (동쪽 벽, 단자)",
+      "x": 11240,
+      "y": 7000,
+      "z": 250,
+      "w": 20,
+      "d": 160,
+      "h": 90,
+      "rotation": 0,
+      "color": "#e9e9e6",
       "status": "estimated"
     }
   ],

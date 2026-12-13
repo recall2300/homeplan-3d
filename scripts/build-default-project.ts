@@ -106,12 +106,13 @@ const openingsDef: OpeningDef[] = [
   { name: '실외기실 창', type: 'window', from: [200, 9000], to: [1000, 9000], sill: 300, height: 1800 },
   { name: '발코니 창', type: 'window', from: [1450, 9000], to: [3550, 9000], sill: 300, height: 1800 },
   { name: '거실 창', type: 'window', from: [4600, 9000], to: [7700, 9000], sill: 100, height: 2100 },
-  { name: '작은방1 창', type: 'window', from: [8850, 8850], to: [10800, 8850], sill: 900, height: 1200 },
+  { name: '작은방1 창', type: 'window', from: [8850, 8850], to: [10800, 8850], sill: 550, height: 1650 }, // 사진: 바닥 가까이~천장 몰딩 아래까지
   { name: '작은방2 창', type: 'window', from: [11800, 8850], to: [13800, 8850], sill: 900, height: 1200 },
 ];
 
 // ── 고정 설비 (x0,y0,x1,y1 범위) ──
 interface FixtureDef { name: string; type: string; r: [number, number, number, number]; z?: number; h: number; color: string }
+const SWC = '#c9c9c9';
 const fixturesDef: FixtureDef[] = [
   { name: '드레스룸 붙박이장', type: 'closet', r: [100, 850, 550, 4300], h: 2300, color: '#eeebe3' }, // 사진: 흰색 평판 문
   { name: '벽체 수납 (추정)', type: 'closet', r: [3550, 800, 4050, 3950], h: 2300, color: '#d8cdb9' },
@@ -161,6 +162,11 @@ const fixturesDef: FixtureDef[] = [
   { name: '가스 계량기', type: 'other', r: [10100, 850, 10300, 1000], z: 1450, h: 350, color: '#e8e4d8' },
   { name: '세탁기 수전 (냉·온)', type: 'other', r: [9650, 1820, 9850, 1900], z: 950, h: 150, color: '#b8b8b8' },
   { name: '다용도실 하부 수전', type: 'other', r: [9700, 1820, 9900, 1900], z: 200, h: 150, color: '#b8b8b8' },
+  // 작은방1 사진(2026-12): 문 오른쪽 온도조절기·스위치, 서쪽·동쪽 벽 낮은 콘센트(랜·TV 단자 포함)
+  { name: '작은방1 온도조절기', type: 'other', r: [9560, 5800, 9660, 5820], z: 1300, h: 100, color: '#b9c0c6' },
+  { name: '작은방1 스위치', type: 'switch', r: [9570, 5800, 9650, 5820], z: 1080, h: 80, color: SWC },
+  { name: '작은방1 콘센트 (서쪽 벽, 랜·TV 단자)', type: 'outlet', r: [8400, 7820, 8420, 7980], z: 250, h: 90, color: '#e9e9e6' },
+  { name: '작은방1 콘센트 (동쪽 벽, 단자)', type: 'outlet', r: [11230, 6920, 11250, 7080], z: 250, h: 90, color: '#e9e9e6' },
 ];
 
 // ───────────────────── 빌드 ─────────────────────

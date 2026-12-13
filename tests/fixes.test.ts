@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPhotoFixes, fixDressroomFromPhotos, fixLivingKitchenFromPhotos } from '../src/core/fixes';
+import { applyPhotoFixes, fixBed1FromPhotos, fixDressroomFromPhotos, fixLivingKitchenFromPhotos } from '../src/core/fixes';
 import { applySolve, solveMeasurements } from '../src/core/measure-solver';
 import { loadDefault } from './helpers';
 
@@ -139,5 +139,28 @@ describe('주방·거실·다용도실 사진 보정', () => {
     const maxX = Math.max(...xs);
     const cab = p.fixtures.find((f) => f.name === '주방 장식장 (유리)')!;
     expect(cab.x + cab.w / 2).toBeCloseTo(maxX - 50, 0);
+  });
+});
+
+describe('작은방1 사진 보정', () => {
+  it('이전 도면 → 새 기본 도면과 같아짐, 두 번째는 변경 없음', () => {
+    const p = loadDefault();
+    p.fixtures = p.fixtures.filter((f) => !f.name.startsWith('작은방1'));
+    const w = p.openings.find((o) => o.name === '작은방1 창')!;
+    w.sill.value = 900;
+    w.height.value = 1200;
+    expect(fixBed1FromPhotos(p).length).toBe(2);
+    expect(fx(p)).toEqual(fx(loadDefault()));
+    const d = loadDefault().openings.find((o) => o.name === '작은방1 창')!;
+    expect([w.sill.value, w.height.value]).toEqual([d.sill.value, d.height.value]);
+    expect(fixBed1FromPhotos(p)).toEqual([]);
+  });
+
+  it('실측한 창 높이는 바꾸지 않음', () => {
+    const p = loadDefault();
+    const w = p.openings.find((o) => o.name === '작은방1 창')!;
+    w.sill = { value: 900, status: 'measured' };
+    w.height = { value: 1200, status: 'measured' };
+    expect(fixBed1FromPhotos(p)).toEqual([]);
   });
 });
