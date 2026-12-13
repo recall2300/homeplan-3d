@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { type Vec2, bbox, snapTo } from '../core/geometry';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { type Vec2, bbox, pointInPolygon, snapTo } from '../core/geometry';
 import { activeFurniture, type RoomType } from '../core/project';
 import type { Store } from '../core/store';
 import { furnitureParts, isFrontDisc, type PartTone } from '../furniture/shapes';
@@ -27,15 +28,16 @@ export type Quality3D = 'realistic' | 'simple';
 
 /** 사실적 보기의 바닥 재질 */
 const FLOOR_REAL: Record<RoomType, { kind: 'wood' | 'tile'; color: number }> = {
-  living: { kind: 'wood', color: 0xd2ae84 },
-  kitchen: { kind: 'wood', color: 0xd2ae84 },
-  hallway: { kind: 'wood', color: 0xd2ae84 },
-  bedroom: { kind: 'wood', color: 0xdcc1a0 },
-  dressroom: { kind: 'wood', color: 0xdcc1a0 },
+  // 실제 집 사진 기준: 밝은 오크 마루
+  living: { kind: 'wood', color: 0xe3cfb4 },
+  kitchen: { kind: 'wood', color: 0xe3cfb4 },
+  hallway: { kind: 'wood', color: 0xe3cfb4 },
+  bedroom: { kind: 'wood', color: 0xe3cfb4 },
+  dressroom: { kind: 'wood', color: 0xe3cfb4 },
   storage: { kind: 'wood', color: 0xcdb595 },
   other: { kind: 'wood', color: 0xcdb595 },
   bathroom: { kind: 'tile', color: 0xe3e8eb },
-  balcony: { kind: 'tile', color: 0xd9d3c8 },
+  balcony: { kind: 'tile', color: 0xa98f78 },
   utility: { kind: 'tile', color: 0xd4d4d2 },
   entrance: { kind: 'tile', color: 0xbdb8b0 },
 };
@@ -414,8 +416,8 @@ export class Renderer3D {
             ? this.mat(`ceil-walk:${this.quality}`, () =>
                 // 천장은 아래를 향해 직접광이 거의 없으므로 약한 자체 발광으로 밝게
                 real
-                  ? new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 0.95, emissive: 0x8a8884, side: THREE.DoubleSide })
-                  : new THREE.MeshLambertMaterial({ color: 0xf7f6f3, emissive: 0x8a8884, side: THREE.DoubleSide }),
+                  ? new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 0.95, emissive: 0xaeaca7, side: THREE.DoubleSide })
+                  : new THREE.MeshLambertMaterial({ color: 0xf7f6f3, emissive: 0xaeaca7, side: THREE.DoubleSide }),
               )
             : this.surface(0xf4f4f4, 0.85),
         );
@@ -425,6 +427,10 @@ export class Renderer3D {
     }
 
     // 벽 (개구부를 피해 상자 조각으로 구성)
+    // 사실적 보기: 걸레받이·천장 몰딩을 모아 한 덩어리 메시로 (그리기 호출 최소화)
+    const trims: THREE.BufferGeometry[] = [];
+    const roomPolys = real ? p.rooms.map((r) => roomPolygon(p, r, vmap)).filter((q) => q.length >= 3) : [];
+    const facesRoom = (x: number, y: number) => roomPolys.some((q) => pointInPolygon({ x, y }, q));
     if (st.showWalls || walking) {
       for (const w of p.walls) {
         if (w.kind === 'virtual') continue;
@@ -453,6 +459,25 @@ export class Renderer3D {
           const mid = (u0 + u1) / 2;
           const mesh = this.addBox(material, len * MM, h * MM, t * MM, (g.a.x + g.dir.x * mid) * MM, ((pc.z0 + pc.z1) / 2) * MM, (g.a.y + g.dir.y * mid) * MM, -angle, { kind: 'wall', id: w.id });
           if (!dim) this.pickables.push(mesh);
+          if (real && !dim && opacity >= 1) {
+            const cx = g.a.x + g.dir.x * mid;
+            const cy = g.a.y + g.dir.y * mid;
+            for (const side of [1, -1]) {
+              const nx = g.normal.x * side;
+              const ny = g.normal.y * side;
+              // 방을 향한 면에만 (외벽 바깥면 제외)
+              if (!facesRoom(cx + nx * (t / 2 + 60), cy + ny * (t / 2 + 60))) continue;
+              const put = (hh: number, depth: number, y: number) => {
+                const gg = new THREE.BoxGeometry(len * MM, hh * MM, depth * MM);
+                const m4 = new THREE.Matrix4().makeRotationY(-angle);
+                m4.setPosition((cx + nx * (t / 2 + depth / 2)) * MM, y * MM, (cy + ny * (t / 2 + depth / 2)) * MM);
+                gg.applyMatrix4(m4);
+                trims.push(gg);
+              };
+              if (pc.z0 <= 0.5) put(70, 12, 35); // 걸레받이
+              if (pc.z1 >= realH - 0.5 && H >= realH - 0.5) put(45, 22, realH - 22.5); // 천장 몰딩
+            }
+          }
         }
         if (selected && !walking) {
           const mid = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
@@ -460,6 +485,16 @@ export class Renderer3D {
         }
       }
       this.buildOpenings(walking, real);
+    }
+    if (trims.length) {
+      const merged = mergeGeometries(trims, false);
+      trims.forEach((t) => t.dispose());
+      if (merged) {
+        this.ownedGeoms.push(merged);
+        const trim = new THREE.Mesh(merged, this.surface(0xf3eee6, 1, 0.6));
+        trim.receiveShadow = this.shadows;
+        this.root.add(trim);
+      }
     }
 
     // 고정 설비
@@ -559,7 +594,8 @@ export class Renderer3D {
     const p = this.store.project;
     const st = p.settings;
     const glass = real ? this.surface(0xcfe4f2, 0.28, 0.05) : this.lambert(0x9ccbe8, 0.35);
-    const frame = this.surface(0xdfe1e3, 1, 0.5, 0.3);
+    const frame = real ? this.surface(0xe6d7bf, 1, 0.55) : this.surface(0xdfe1e3, 1, 0.5, 0.3);
+    const woodDoor = this.surface(0xe5d6bf, 1, 0.55);
     for (const o of p.openings) {
       const og = openingGeom(p, o);
       if (!og) continue;
@@ -592,7 +628,21 @@ export class Renderer3D {
             this.addBox(frame, fw, hh, ft, cx + ux * off, yMid, cz + uz * off, rot);
           }
         }
-      } else if (o.type === 'door' && real) {
+      }
+      // 문틀 (문·개구부·미닫이): 양옆 + 위
+      if (real && o.type !== 'window') {
+        const fw = 55;
+        const depth = og.thickness + 24;
+        const top = Math.min(o.height.value, H);
+        const ux = Math.cos(-rot);
+        const uz = Math.sin(-rot);
+        for (const s2 of [-1, 1]) {
+          const off = (s2 * (width + fw)) / 2;
+          this.addBox(frame, fw * MM, top * MM, depth * MM, cx + ux * off * MM, (top / 2) * MM, cz + uz * off * MM, rot);
+        }
+        if (top < H - 1) this.addBox(frame, (width + fw * 2) * MM, fw * MM, depth * MM, cx, (top + fw / 2) * MM, cz, rot);
+      }
+      if (o.type === 'door' && real) {
         const sw = doorSwing(p, o);
         if (!sw) continue;
         const doorH = Math.min(o.height.value, H) - 10;
@@ -602,7 +652,7 @@ export class Renderer3D {
         const dy = Math.sin(ang);
         const lx = sw.hinge.x + dx * (leafW / 2 + 10);
         const ly = sw.hinge.y + dy * (leafW / 2 + 10);
-        const leaf = this.addBox(this.surface(0xf1ede6, 1, 0.6), leafW * MM, doorH * MM, 38 * MM, lx * MM, (doorH / 2) * MM, ly * MM, -ang, ud);
+        const leaf = this.addBox(woodDoor, leafW * MM, doorH * MM, 38 * MM, lx * MM, (doorH / 2) * MM, ly * MM, -ang, ud);
         this.pickables.push(leaf);
         // 손잡이
         const hx = sw.hinge.x + dx * (leafW - 60);
