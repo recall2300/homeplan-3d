@@ -1450,3 +1450,19 @@ details.fold[open] > summary::before {
     bottom: 110px;
   }
 }
+
+/* 3D: 걸어보기 / 품질 */
+.chip.primary-chip {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.seg.small .seg-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.walk-hint {
+  bottom: 20px;
+}

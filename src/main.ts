@@ -64,6 +64,16 @@ async function boot(): Promise<void> {
     }
   }
   registerServiceWorker();
+  requestPersistentStorage();
+}
+
+/** 브라우저가 저장 공간이 부족할 때 이 사이트 데이터를 임의로 지우지 않도록 요청 (지원 브라우저만, 실패해도 무시) */
+function requestPersistentStorage(): void {
+  try {
+    navigator.storage?.persist?.().catch(() => undefined);
+  } catch {
+    /* 미지원 */
+  }
 }
 
 /** PWA 오프라인 지원: HTTPS 또는 localhost 에서만 동작 (일반 LAN http 접속에서는 등록되지 않음) */

@@ -1,23 +1,44 @@
 /**
  * Three.js 3D 구조도 렌더러 (지연 로딩 대상).
  * - 원본 데이터(mm)를 미터 단위 장면으로 변환: 평면 (x, y) → 3D (x, z), 높이 → y
- * - 연속 렌더링 없음: 데이터/카메라 변경 시에만 1프레임 렌더
- * - Geometry/Material 재사용, dispose 로 정리
+ * - 연속 렌더링 없음: 데이터/카메라 변경 시에만 1프레임 렌더 (걷기 이동 중에만 짧게 애니메이션)
+ * - Geometry/Material/Texture 재사용, dispose 로 정리
+ * - 품질: 'realistic'(질감·환경광·그림자[데스크톱]) / 'simple'(단색 Lambert)
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { bbox, snapTo } from '../core/geometry';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { type Vec2, bbox, snapTo } from '../core/geometry';
 import { activeFurniture, type RoomType } from '../core/project';
 import type { Store } from '../core/store';
-import { openingGeom } from '../models/opening';
-import { roomPolygon, roomWallIds } from '../models/room';
+import { furnitureParts, isFrontDisc, type PartTone } from '../furniture/shapes';
+import { doorSwing, openingGeom } from '../models/opening';
+import { roomCentroid, roomPolygon, roomWallIds } from '../models/room';
+import { BODY_RADIUS, EYE_HEIGHT, type WalkWorld, buildWalkWorld, canStand, standPointInRoom, walkStep } from '../models/walk';
 import { wallGeom, wallPieces3D } from '../models/wall';
+import { type TiledTexture, tileTexture, woodTexture } from './textures3d';
 import type { ValidationResult } from '../validation/placement';
 import { wallSnapOffset } from '../editors/snap';
 
 const MM = 0.001;
 
 export type CameraPreset = 'aerial' | 'top' | 'front' | 'side';
+export type Quality3D = 'realistic' | 'simple';
+
+/** 사실적 보기의 바닥 재질 */
+const FLOOR_REAL: Record<RoomType, { kind: 'wood' | 'tile'; color: number }> = {
+  living: { kind: 'wood', color: 0xd2ae84 },
+  kitchen: { kind: 'wood', color: 0xd2ae84 },
+  hallway: { kind: 'wood', color: 0xd2ae84 },
+  bedroom: { kind: 'wood', color: 0xdcc1a0 },
+  dressroom: { kind: 'wood', color: 0xdcc1a0 },
+  storage: { kind: 'wood', color: 0xcdb595 },
+  other: { kind: 'wood', color: 0xcdb595 },
+  bathroom: { kind: 'tile', color: 0xe3e8eb },
+  balcony: { kind: 'tile', color: 0xd9d3c8 },
+  utility: { kind: 'tile', color: 0xd4d4d2 },
+  entrance: { kind: 'tile', color: 0xbdb8b0 },
+};
 
 const ROOM_COLORS: Record<RoomType, number> = {
   living: 0xc9a47a,
@@ -42,6 +63,7 @@ export class Renderer3D {
   private controls: OrbitControls;
   private root = new THREE.Group();
   private labelLayer: HTMLDivElement;
+  private hintEl: HTMLDivElement;
   private ro: ResizeObserver;
   private raf = 0;
   private active = true;
@@ -49,37 +71,64 @@ export class Renderer3D {
   private height = 1;
   validation: ValidationResult | null = null;
 
+  // 조명 / 품질
+  private quality: Quality3D = 'realistic';
+  private readonly canShadow = !isMobile();
+  private hemi = new THREE.HemisphereLight(0xffffff, 0x8a8170, 1.6);
+  private sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  private envTex: THREE.Texture | null = null;
+  private wood: TiledTexture | null = null;
+  private tile: TiledTexture | null = null;
+
   // 공유 리소스
   private box = new THREE.BoxGeometry(1, 1, 1);
+  private cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 20);
   private boxEdges = new THREE.EdgesGeometry(this.box);
   private mats = new Map<string, THREE.Material>();
   private ownedGeoms: THREE.BufferGeometry[] = [];
 
   private pickables: THREE.Object3D[] = [];
-  private furnitureMeshes = new Map<string, THREE.Mesh>();
   private labels: { el: HTMLDivElement; pos: THREE.Vector3 }[] = [];
   private center = new THREE.Vector3();
   private extent = 10;
 
   // 포인터
   private downPos: { x: number; y: number } | null = null;
+  private lastPos: { x: number; y: number } | null = null;
   private dragFurniture: { id: string; offset: THREE.Vector3 } | null = null;
   private raycaster = new THREE.Raycaster();
   private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private disposers: (() => void)[] = [];
 
+  // 집 안 걷기
+  private walk: { pos: Vec2; yaw: number; pitch: number; target: Vec2 | null; keys: Set<string> } | null = null;
+  private walkWorld: WalkWorld | null = null;
+  private walkRaf = 0;
+  private walkLast = 0;
+  /** 걷기 시작/종료 시 (툴바 갱신용) */
+  onWalkChange: ((walking: boolean) => void) | null = null;
+
   constructor(
     private readonly container: HTMLElement,
     private readonly store: Store,
+    quality: Quality3D = 'realistic',
   ) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: !isMobile(), powerPreference: 'low-power' });
+    this.quality = quality;
+    this.renderer = new THREE.WebGLRenderer({ antialias: !isMobile(), powerPreference: isMobile() ? 'low-power' : 'default' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile() ? 1.5 : 2));
-    this.renderer.shadowMap.enabled = false;
+    // 그림자: 데스크톱 + 사실적 보기에서만. 장면이 바뀔 때만 그림자 지도를 다시 계산
+    this.renderer.shadowMap.enabled = this.canShadow;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.className = 'plan3d';
     container.append(this.renderer.domElement);
     this.labelLayer = document.createElement('div');
     this.labelLayer.className = 'labels3d';
     container.append(this.labelLayer);
+    this.hintEl = document.createElement('div');
+    this.hintEl.className = 'tool-hint walk-hint';
+    this.hintEl.hidden = true;
+    container.append(this.hintEl);
 
     this.persp = new THREE.PerspectiveCamera(50, 1, 0.05, 500);
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, -100, 500);
@@ -91,29 +140,33 @@ export class Renderer3D {
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.addEventListener('change', () => this.requestRender());
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8170, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-    sun.position.set(5, 12, 8);
-    this.scene.add(sun);
+    this.sun.position.set(5, 12, 8);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.045;
+    this.scene.add(this.hemi, this.sun, this.sun.target);
     this.scene.add(this.root);
 
     const el = this.renderer.domElement;
-    const on = (type: string, fn: (e: PointerEvent) => void) => {
-      el.addEventListener(type, fn as EventListener);
-      this.disposers.push(() => el.removeEventListener(type, fn as EventListener));
+    const on = (target: EventTarget, type: string, fn: (e: never) => void, opts?: AddEventListenerOptions) => {
+      target.addEventListener(type, fn as EventListener, opts);
+      this.disposers.push(() => target.removeEventListener(type, fn as EventListener));
     };
-    on('pointerdown', (e) => this.onDown(e));
-    on('pointermove', (e) => this.onMove(e));
-    on('pointerup', (e) => this.onUp(e));
-    on('pointercancel', () => this.cancelDrag());
+    on(el, 'pointerdown', (e: PointerEvent) => this.onDown(e));
+    on(el, 'pointermove', (e: PointerEvent) => this.onMove(e));
+    on(el, 'pointerup', (e: PointerEvent) => this.onUp(e));
+    on(el, 'pointercancel', () => this.cancelDrag());
+    on(el, 'wheel', (e: WheelEvent) => this.onWheel(e), { passive: false });
+    on(window, 'keydown', (e: KeyboardEvent) => this.onKey(e, true));
+    on(window, 'keyup', (e: KeyboardEvent) => this.onKey(e, false));
+    on(window, 'blur', () => this.walk?.keys.clear());
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(container);
-    const onVis = () => {
+    on(document, 'visibilitychange', () => {
       if (!document.hidden) this.requestRender();
-    };
-    document.addEventListener('visibilitychange', onVis);
-    this.disposers.push(() => document.removeEventListener('visibilitychange', onVis));
+    });
+    this.applyQuality();
     this.applyTheme();
     this.rebuild();
     this.resize();
@@ -126,27 +179,89 @@ export class Renderer3D {
     if (on) {
       this.resize();
       this.requestRender();
+    } else {
+      this.stopWalkAnim();
     }
   }
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    this.stopWalkAnim();
     this.ro.disconnect();
     this.disposers.forEach((d) => d());
     this.controls.dispose();
     this.clearRoot();
     this.box.dispose();
+    this.cyl.dispose();
     this.boxEdges.dispose();
     this.mats.forEach((m) => m.dispose());
+    this.wood?.texture.dispose();
+    this.tile?.texture.dispose();
+    this.envTex?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelLayer.remove();
+    this.hintEl.remove();
   }
 
   applyTheme(): void {
     const dark = document.documentElement.dataset.theme === 'dark';
-    this.scene.background = new THREE.Color(dark ? 0x1d2024 : 0xeef0f2);
+    // 걷는 중에는 창밖이 하늘색으로 보이도록
+    this.scene.background = new THREE.Color(this.walk ? 0xcfe0ee : dark ? 0x1d2024 : this.quality === 'realistic' ? 0xe4ebf1 : 0xeef0f2);
     this.requestRender();
+  }
+
+  // ───────────── 품질 ─────────────
+  get currentQuality(): Quality3D {
+    return this.quality;
+  }
+
+  setQuality(q: Quality3D): void {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.mats.forEach((m) => m.dispose());
+    this.mats.clear();
+    this.applyQuality();
+    this.applyTheme();
+    this.rebuild();
+  }
+
+  private applyQuality(): void {
+    const real = this.quality === 'realistic';
+    if (real) {
+      if (!this.envTex) {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        const env = new RoomEnvironment();
+        this.envTex = pmrem.fromScene(env, 0.04).texture;
+        env.dispose();
+        pmrem.dispose();
+      }
+      const aniso = this.renderer.capabilities.getMaxAnisotropy();
+      if (!this.wood) {
+        this.wood = woodTexture(aniso);
+        this.wood.texture.repeat.set(1 / this.wood.size, 1 / this.wood.size);
+      }
+      if (!this.tile) {
+        this.tile = tileTexture(aniso);
+        this.tile.texture.repeat.set(1 / this.tile.size, 1 / this.tile.size);
+      }
+      this.scene.environment = this.envTex;
+      this.scene.environmentIntensity = 0.55;
+      this.hemi.intensity = 0.9;
+      this.sun.intensity = 2.4;
+      this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.toneMappingExposure = 1.05;
+    } else {
+      this.scene.environment = null;
+      this.hemi.intensity = 1.6;
+      this.sun.intensity = 1.4;
+      this.renderer.toneMapping = THREE.NoToneMapping;
+    }
+    this.sun.castShadow = real && this.canShadow;
+  }
+
+  private get shadows(): boolean {
+    return this.quality === 'realistic' && this.canShadow;
   }
 
   private resize(): void {
@@ -177,9 +292,13 @@ export class Renderer3D {
     if (!this.active || document.hidden || this.raf) return;
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
-      this.renderer.render(this.scene, this.camera);
-      this.updateLabels();
+      this.renderNow();
     });
+  }
+
+  private renderNow(): void {
+    this.renderer.render(this.scene, this.camera);
+    this.updateLabels();
   }
 
   // ───────────── 재료 ─────────────
@@ -192,10 +311,15 @@ export class Renderer3D {
     return m;
   }
 
-  private lambert(color: number | string, opacity = 1): THREE.Material {
-    const key = `l:${color}:${opacity}`;
+  /** 품질에 맞는 표면 재질 (사실적: Standard, 간단: Lambert) */
+  private surface(color: number | string, opacity = 1, rough = 0.85, metal = 0, map: 'wood' | 'tile' | null = null): THREE.Material {
+    const key = `s:${color}:${opacity}:${rough}:${metal}:${map}`;
     return this.mat(key, () => {
-      const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide });
+      const real = this.quality === 'realistic';
+      const m = real
+        ? new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: rough, metalness: metal, side: THREE.DoubleSide })
+        : new THREE.MeshLambertMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide });
+      if (real && map) (m as THREE.MeshStandardMaterial).map = (map === 'wood' ? this.wood : this.tile)?.texture ?? null;
       if (opacity < 1) {
         m.transparent = true;
         m.opacity = opacity;
@@ -205,14 +329,31 @@ export class Renderer3D {
     });
   }
 
+  private lambert(color: number | string, opacity = 1): THREE.Material {
+    return this.surface(color, opacity);
+  }
+
   private clearRoot(): void {
     this.root.clear();
     this.ownedGeoms.forEach((g) => g.dispose());
     this.ownedGeoms = [];
     this.pickables = [];
-    this.furnitureMeshes.clear();
     this.labels.forEach((l) => l.el.remove());
     this.labels = [];
+  }
+
+  private addBox(material: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number, rotY: number, ud?: object, parent: THREE.Object3D = this.root): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.box, material);
+    mesh.scale.set(sx, sy, sz);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotY;
+    if (this.shadows) {
+      mesh.castShadow = !material.transparent;
+      mesh.receiveShadow = true;
+    }
+    if (ud) mesh.userData = ud;
+    parent.add(mesh);
+    return mesh;
   }
 
   // ───────────── 장면 구성 (원본 데이터 → 메시) ─────────────
@@ -220,7 +361,9 @@ export class Renderer3D {
     const p = this.store.project;
     const st = p.settings;
     const sel = this.store.selection;
-    const focusId = this.store.ui.focusRoomId;
+    const real = this.quality === 'realistic';
+    const walking = !!this.walk;
+    const focusId = walking ? null : this.store.ui.focusRoomId;
     const focusRoom = focusId ? p.rooms.find((r) => r.id === focusId) ?? null : null;
     const focusWalls = focusRoom ? roomWallIds(p, focusRoom) : null;
     const focusPoly = focusRoom ? roomPolygon(p, focusRoom) : null;
@@ -231,6 +374,17 @@ export class Renderer3D {
     const b = bbox(pts);
     this.center.set(((b.minX + b.maxX) / 2) * MM, 0, ((b.minY + b.maxY) / 2) * MM);
     this.extent = Math.max(b.maxX - b.minX, b.maxY - b.minY, 3000) * MM;
+    if (walking) this.walkWorld = buildWalkWorld(p);
+
+    // 그림자용 태양 위치 (집 전체를 덮도록)
+    this.sun.target.position.copy(this.center);
+    this.sun.position.copy(this.center).add(new THREE.Vector3(0.45, 1, 0.6).normalize().multiplyScalar(this.extent * 1.5));
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -this.extent * 0.75;
+    sc.right = sc.top = this.extent * 0.75;
+    sc.near = 0.1;
+    sc.far = this.extent * 3.5;
+    sc.updateProjectionMatrix();
 
     // 바닥 / 천장
     for (const r of p.rooms) {
@@ -238,30 +392,32 @@ export class Renderer3D {
       if (poly.length < 3) continue;
       const shape = new THREE.Shape(poly.map((q) => new THREE.Vector2(q.x * MM, q.y * MM)));
       const geo = new THREE.ShapeGeometry(shape);
-      geo.rotateX(Math.PI / 2); // (x, y) → (x, 0, y)
+      geo.rotateX(Math.PI / 2); // (x, y) → (x, 0, y), UV = 평면 좌표(m)
       this.ownedGeoms.push(geo);
       const dim = focusRoom && focusRoom.id !== r.id;
       const selected = sel?.kind === 'room' && sel.id === r.id;
-      const floor = new THREE.Mesh(
-        geo,
-        selected
-          ? this.lambert(0x6fa8dc)
-          : this.mat(`floor:${r.type}:${dim}`, () => {
-              const m = new THREE.MeshLambertMaterial({ color: ROOM_COLORS[r.type], side: THREE.DoubleSide });
-              if (dim) {
-                m.transparent = true;
-                m.opacity = 0.25;
-              }
-              return m;
-            }),
-      );
+      const fr = FLOOR_REAL[r.type];
+      const floorMat = selected
+        ? this.surface(real ? 0x9cc3ea : 0x6fa8dc, 1, 0.7, 0, real ? fr.kind : null)
+        : real
+          ? this.surface(fr.color, dim ? 0.25 : 1, fr.kind === 'wood' ? 0.55 : 0.35, 0, fr.kind)
+          : this.surface(ROOM_COLORS[r.type], dim ? 0.25 : 1);
+      const floor = new THREE.Mesh(geo, floorMat);
+      floor.receiveShadow = this.shadows;
       floor.userData = { kind: 'room', id: r.id };
       this.root.add(floor);
       this.pickables.push(floor);
-      if (st.showCeiling && !dim) {
+      if ((st.showCeiling || walking) && !dim) {
         const ceil = new THREE.Mesh(
           geo,
-          this.mat('ceil', () => new THREE.MeshLambertMaterial({ color: 0xf4f4f4, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })),
+          walking
+            ? this.mat(`ceil-walk:${this.quality}`, () =>
+                // 천장은 아래를 향해 직접광이 거의 없으므로 약한 자체 발광으로 밝게
+                real
+                  ? new THREE.MeshStandardMaterial({ color: 0xf7f6f3, roughness: 0.95, emissive: 0x8a8884, side: THREE.DoubleSide })
+                  : new THREE.MeshLambertMaterial({ color: 0xf7f6f3, emissive: 0x8a8884, side: THREE.DoubleSide }),
+              )
+            : this.surface(0xf4f4f4, 0.85),
         );
         ceil.position.y = r.ceilingHeight.value * MM;
         this.root.add(ceil);
@@ -269,110 +425,191 @@ export class Renderer3D {
     }
 
     // 벽 (개구부를 피해 상자 조각으로 구성)
-    if (st.showWalls) {
+    if (st.showWalls || walking) {
       for (const w of p.walls) {
         if (w.kind === 'virtual') continue;
         const g = wallGeom(p, w, vmap);
         if (g.length < 1) continue;
         const realH = w.height.value;
-        const H = st.wallDisplayHeight != null ? Math.min(st.wallDisplayHeight, realH) : realH;
+        const H = !walking && st.wallDisplayHeight != null ? Math.min(st.wallDisplayHeight, realH) : realH;
         const t = Math.max(w.thickness.value, 20);
         const angle = Math.atan2(g.dir.y, g.dir.x);
         const selected = sel?.kind === 'wall' && sel.id === w.id;
         const dim = focusWalls ? !focusWalls.has(w.id) : false;
-        const opacity = dim ? 0.08 : st.wallOpacity;
+        const opacity = walking ? 1 : dim ? 0.08 : st.wallOpacity;
         const material = selected
-          ? this.lambert(0x3d85c6, Math.max(opacity, 0.6))
-          : this.lambert(w.kind === 'exterior' ? 0xe6e1d8 : 0xf3f0ea, opacity);
-        const pieces = wallPieces3D(p, w, H);
-        for (const pc of pieces) {
+          ? this.surface(0x3d85c6, Math.max(opacity, 0.6))
+          : this.surface(w.kind === 'exterior' ? (real ? 0xeeebe5 : 0xe6e1d8) : real ? 0xf6f4ef : 0xf3f0ea, opacity, 0.92);
+        for (const pc of wallPieces3D(p, w, H)) {
           // 끝 조각은 모서리를 메우기 위해 t/2 연장
-          const ext0 = pc.u0 <= 0.5 ? t / 2 : 0;
-          const ext1 = pc.u1 >= g.length - 0.5 ? t / 2 : 0;
+          // (0.5mm 덜 연장해 맞닿는 벽 바깥면과 같은 평면이 되지 않게 → 깜빡이는 줄무늬 방지)
+          const ext0 = pc.u0 <= 0.5 ? t / 2 - 0.5 : 0;
+          const ext1 = pc.u1 >= g.length - 0.5 ? t / 2 - 0.5 : 0;
           const u0 = pc.u0 - ext0;
           const u1 = pc.u1 + ext1;
           const len = u1 - u0;
           const h = pc.z1 - pc.z0;
           if (len <= 0 || h <= 0) continue;
           const mid = (u0 + u1) / 2;
-          const cx = g.a.x + g.dir.x * mid;
-          const cy = g.a.y + g.dir.y * mid;
-          const mesh = new THREE.Mesh(this.box, material);
-          mesh.scale.set(len * MM, h * MM, t * MM);
-          mesh.position.set(cx * MM, ((pc.z0 + pc.z1) / 2) * MM, cy * MM);
-          mesh.rotation.y = -angle;
-          mesh.userData = { kind: 'wall', id: w.id };
-          this.root.add(mesh);
+          const mesh = this.addBox(material, len * MM, h * MM, t * MM, (g.a.x + g.dir.x * mid) * MM, ((pc.z0 + pc.z1) / 2) * MM, (g.a.y + g.dir.y * mid) * MM, -angle, { kind: 'wall', id: w.id });
           if (!dim) this.pickables.push(mesh);
         }
-        if (selected) {
+        if (selected && !walking) {
           const mid = { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2 };
           this.addLabel(`${Math.round(g.length).toLocaleString()} × H${Math.round(realH).toLocaleString()} mm`, mid.x, H + 150, mid.y);
         }
       }
-      // 창문 유리
-      for (const o of p.openings) {
-        if (o.type !== 'window') continue;
-        const og = openingGeom(p, o);
-        if (!og) continue;
-        const w = p.walls.find((x) => x.id === o.wallId);
-        if (!w || w.kind === 'virtual') continue;
-        const H = st.wallDisplayHeight != null ? Math.min(st.wallDisplayHeight, w.height.value) : w.height.value;
-        const z0 = Math.min(o.sill.value, H);
-        const z1 = Math.min(o.sill.value + o.height.value, H);
-        if (z1 <= z0) continue;
-        const mesh = new THREE.Mesh(this.box, this.lambert(0x9ccbe8, 0.35));
-        mesh.scale.set(o.width.value * MM, (z1 - z0) * MM, 20 * MM);
-        mesh.position.set(((og.start.x + og.end.x) / 2) * MM, ((z0 + z1) / 2) * MM, ((og.start.y + og.end.y) / 2) * MM);
-        mesh.rotation.y = -Math.atan2(og.dir.y, og.dir.x);
-        mesh.userData = { kind: 'opening', id: o.id };
-        this.root.add(mesh);
-        this.pickables.push(mesh);
-      }
+      this.buildOpenings(walking, real);
     }
 
     // 고정 설비
     for (const f of p.fixtures) {
       if (['outlet', 'lan', 'switch'].includes(f.type)) continue;
       const dim = focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false;
-      const mesh = new THREE.Mesh(this.box, this.lambert(f.color, dim ? 0.15 : 1));
-      mesh.scale.set(f.w * MM, f.h * MM, f.d * MM);
-      mesh.position.set(f.x * MM, (f.z + f.h / 2) * MM, f.y * MM);
-      mesh.rotation.y = -(f.rotation * Math.PI) / 180;
-      mesh.userData = { kind: 'fixture', id: f.id };
-      this.root.add(mesh);
+      const mesh = this.addBox(this.surface(f.color, dim ? 0.15 : 1, 0.8), f.w * MM, f.h * MM, f.d * MM, f.x * MM, (f.z + f.h / 2) * MM, f.y * MM, -(f.rotation * Math.PI) / 180, { kind: 'fixture', id: f.id });
       this.pickables.push(mesh);
     }
 
-    // 가구
-    if (st.showFurniture) {
+    // 가구 (프리셋별 형태)
+    if (st.showFurniture || walking) {
       for (const f of activeFurniture(p)) {
         const selected = sel?.kind === 'furniture' && sel.id === f.id;
         const issues = this.validation?.byFurniture.get(f.id) ?? [];
         const bad = issues.some((i) => i.severity === 'error');
         const dim = focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false;
-        const color = bad ? 0xe06666 : f.color;
-        const mesh = new THREE.Mesh(this.box, this.lambert(color, dim ? 0.15 : 1));
-        mesh.scale.set(f.w * MM, f.h * MM, f.d * MM);
-        mesh.position.set(f.x * MM, (f.z + f.h / 2) * MM, f.y * MM);
-        mesh.rotation.y = -(f.rotation * Math.PI) / 180;
-        mesh.userData = { kind: 'furniture', id: f.id };
-        const edges = new THREE.LineSegments(
-          this.boxEdges,
-          this.mat(selected ? 'edge-sel' : bad ? 'edge-bad' : 'edge', () =>
-            new THREE.LineBasicMaterial({ color: selected ? 0x1565c0 : bad ? 0xb00020 : 0x444444 }),
-          ),
-        );
-        mesh.add(edges);
-        this.root.add(mesh);
-        this.pickables.push(mesh);
-        this.furnitureMeshes.set(f.id, mesh);
-        if (selected) {
-          this.addLabel(`${f.name}\n${f.w}×${f.d}×${f.h} mm`, f.x, f.z + f.h + 120, f.y);
+        const group = new THREE.Group();
+        group.position.set(f.x * MM, f.z * MM, f.y * MM);
+        group.rotation.y = -(f.rotation * Math.PI) / 180;
+        const ud = { kind: 'furniture', id: f.id };
+        const base = new THREE.Color(bad ? 0xe06666 : f.color);
+        for (const part of furnitureParts(f.presetKey, f.w, f.d, f.h)) {
+          const m = this.toneMaterial(part.tone, base, dim ? 0.15 : 1);
+          const mesh = new THREE.Mesh(part.shape === 'cyl' ? this.cyl : this.box, m);
+          mesh.scale.set(part.sx * MM, part.sy * MM, part.sz * MM);
+          mesh.position.set(part.x * MM, part.y * MM, part.z * MM);
+          if (isFrontDisc(part)) {
+            mesh.rotation.x = Math.PI / 2;
+            mesh.scale.set(part.sx * MM, part.sz * MM, part.sx * MM);
+          }
+          if (this.shadows && !dim) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+          mesh.userData = ud;
+          group.add(mesh);
+          this.pickables.push(mesh);
         }
+        // 외곽선: 간단 보기는 항상, 사실적 보기는 선택/문제 있을 때만
+        if (!real || selected || bad) {
+          const edges = new THREE.LineSegments(
+            this.boxEdges,
+            this.mat(selected ? 'edge-sel' : bad ? 'edge-bad' : 'edge', () =>
+              new THREE.LineBasicMaterial({ color: selected ? 0x1565c0 : bad ? 0xb00020 : 0x444444 }),
+            ),
+          );
+          edges.scale.set(f.w * MM, f.h * MM, f.d * MM);
+          edges.position.y = (f.h / 2) * MM;
+          group.add(edges);
+        }
+        this.root.add(group);
+        if (selected && !walking) this.addLabel(`${f.name}\n${f.w}×${f.d}×${f.h} mm`, f.x, f.z + f.h + 120, f.y);
       }
     }
+    if (this.shadows) this.renderer.shadowMap.needsUpdate = true;
+    if (this.walk) this.updateWalkCamera();
     this.requestRender();
+  }
+
+  private toneMaterial(tone: PartTone, base: THREE.Color, opacity: number): THREE.Material {
+    const c = base.clone();
+    let rough = 0.75;
+    let metal = 0;
+    switch (tone) {
+      case 'dark':
+        c.multiplyScalar(0.55);
+        rough = 0.6;
+        break;
+      case 'light':
+        c.lerp(new THREE.Color(0xffffff), 0.3);
+        rough = 0.9;
+        break;
+      case 'fabric':
+        c.set(0xf2eee6);
+        rough = 0.95;
+        break;
+      case 'metal':
+        c.set(0xb9bec4);
+        rough = 0.35;
+        metal = 0.7;
+        break;
+      case 'screen':
+        c.set(0x15171a);
+        rough = 0.15;
+        break;
+      case 'white':
+        c.set(0xeef0f2);
+        rough = 0.4;
+        break;
+    }
+    return this.surface(`#${c.getHexString()}`, opacity, rough, metal);
+  }
+
+  /** 창문 유리·창틀, 여닫이문 문짝, 미닫이 유리문 */
+  private buildOpenings(walking: boolean, real: boolean): void {
+    const p = this.store.project;
+    const st = p.settings;
+    const glass = real ? this.surface(0xcfe4f2, 0.28, 0.05) : this.lambert(0x9ccbe8, 0.35);
+    const frame = this.surface(0xdfe1e3, 1, 0.5, 0.3);
+    for (const o of p.openings) {
+      const og = openingGeom(p, o);
+      if (!og) continue;
+      const w = p.walls.find((x) => x.id === o.wallId);
+      if (!w || w.kind === 'virtual') continue;
+      const H = !walking && st.wallDisplayHeight != null ? Math.min(st.wallDisplayHeight, w.height.value) : w.height.value;
+      const rot = -Math.atan2(og.dir.y, og.dir.x);
+      const cx = ((og.start.x + og.end.x) / 2) * MM;
+      const cz = ((og.start.y + og.end.y) / 2) * MM;
+      const width = o.width.value;
+      const ud = { kind: 'opening', id: o.id };
+      if (o.type === 'window' || (o.type === 'sliding' && real)) {
+        const z0 = o.type === 'window' ? Math.min(o.sill.value, H) : 0;
+        const z1 = Math.min(z0 + o.height.value, H);
+        if (z1 <= z0) continue;
+        const mesh = this.addBox(glass, width * MM, (z1 - z0) * MM, 20 * MM, cx, ((z0 + z1) / 2) * MM, cz, rot, ud);
+        this.pickables.push(mesh);
+        if (real) {
+          // 창틀 (위/아래/좌우 + 가운데 세로살)
+          const fw = 45 * MM;
+          const ft = Math.min(og.thickness, 80) * MM;
+          const ux = Math.cos(-rot);
+          const uz = Math.sin(-rot);
+          const hh = (z1 - z0) * MM;
+          const yMid = ((z0 + z1) / 2) * MM;
+          this.addBox(frame, width * MM, fw, ft, cx, z0 * MM + fw / 2, cz, rot);
+          this.addBox(frame, width * MM, fw, ft, cx, z1 * MM - fw / 2, cz, rot);
+          for (const s of [-1, 0, 1]) {
+            const off = s * (width * MM - fw) / 2;
+            this.addBox(frame, fw, hh, ft, cx + ux * off, yMid, cz + uz * off, rot);
+          }
+        }
+      } else if (o.type === 'door' && real) {
+        const sw = doorSwing(p, o);
+        if (!sw) continue;
+        const doorH = Math.min(o.height.value, H) - 10;
+        const leafW = width - 20;
+        const ang = sw.startAngle + sw.sweep * (80 / 90); // 80° 열린 상태
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        const lx = sw.hinge.x + dx * (leafW / 2 + 10);
+        const ly = sw.hinge.y + dy * (leafW / 2 + 10);
+        const leaf = this.addBox(this.surface(0xf1ede6, 1, 0.6), leafW * MM, doorH * MM, 38 * MM, lx * MM, (doorH / 2) * MM, ly * MM, -ang, ud);
+        this.pickables.push(leaf);
+        // 손잡이
+        const hx = sw.hinge.x + dx * (leafW - 60);
+        const hy = sw.hinge.y + dy * (leafW - 60);
+        this.addBox(this.surface(0xa9adb2, 1, 0.3, 0.8), 120 * MM, 20 * MM, 80 * MM, hx * MM, 1000 * MM, hy * MM, -ang);
+      }
+    }
   }
 
   private addLabel(text: string, x: number, z: number, y: number): void {
@@ -392,8 +629,157 @@ export class Renderer3D {
     }
   }
 
+  // ───────────── 집 안 걷기 (1인칭) ─────────────
+  get walking(): boolean {
+    return !!this.walk;
+  }
+
+  /** roomId 방(없으면 거실)에서 눈높이로 시작 */
+  startWalk(roomId?: string | null): boolean {
+    const p = this.store.project;
+    const world = buildWalkWorld(p);
+    const room = (roomId && p.rooms.find((r) => r.id === roomId)) || p.rooms.find((r) => r.type === 'living') || p.rooms[0];
+    if (!room) return false;
+    const c = standPointInRoom(world, roomCentroid(p, room));
+    if (!c) return false;
+    // 가장 멀리 트인 방향을 바라보고, 반대쪽으로 조금 물러서서 방 전체가 보이게 시작
+    let yaw = 0;
+    let best = -1;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const end = walkStep(world, c, { x: c.x + Math.cos(a) * 8000, y: c.y + Math.sin(a) * 8000 });
+      const d = Math.hypot(end.x - c.x, end.y - c.y);
+      if (d > best + 1) {
+        best = d;
+        yaw = a;
+      }
+    }
+    const start = walkStep(world, c, { x: c.x - Math.cos(yaw) * 1500, y: c.y - Math.sin(yaw) * 1500 });
+    if (this.camera !== this.persp) this.setProjection('perspective');
+    this.walkWorld = world;
+    this.walk = { pos: start, yaw, pitch: -0.05, target: null, keys: new Set() };
+    this.controls.enabled = false;
+    this.persp.fov = 72;
+    this.persp.updateProjectionMatrix();
+    this.hintEl.textContent = isMobile()
+      ? '바닥을 누르면 그곳으로 걸어갑니다 · 끌어서 둘러보기'
+      : '바닥 클릭: 이동 · 끌기: 둘러보기 · W/A/S/D·방향키: 걷기 · 휠: 앞뒤';
+    this.hintEl.hidden = false;
+    this.applyTheme();
+    this.rebuild();
+    this.onWalkChange?.(true);
+    return true;
+  }
+
+  stopWalk(preset: CameraPreset = 'aerial'): void {
+    if (!this.walk) return;
+    this.walk = null;
+    this.walkWorld = null;
+    this.stopWalkAnim();
+    this.controls.enabled = true;
+    this.persp.fov = 50;
+    this.persp.updateProjectionMatrix();
+    this.hintEl.hidden = true;
+    this.applyTheme();
+    this.rebuild();
+    this.setPreset(preset);
+    this.onWalkChange?.(false);
+  }
+
+  private updateWalkCamera(): void {
+    const w = this.walk;
+    if (!w) return;
+    const eye = new THREE.Vector3(w.pos.x * MM, EYE_HEIGHT * MM, w.pos.y * MM);
+    const look = new THREE.Vector3(Math.cos(w.yaw) * Math.cos(w.pitch), Math.sin(w.pitch), Math.sin(w.yaw) * Math.cos(w.pitch));
+    this.persp.position.copy(eye);
+    this.persp.lookAt(eye.add(look));
+    // 걷기 종료 후 OrbitControls 가 자연스럽게 이어지도록 target 갱신
+    this.controls.target.set(w.pos.x * MM + look.x, 0, w.pos.y * MM + look.z);
+  }
+
+  /** 이동 중일 때만 프레임 루프 (멈추면 즉시 중단) */
+  private ensureWalkAnim(): void {
+    if (this.walkRaf || !this.active) return;
+    this.walkLast = performance.now();
+    const tick = (now: number) => {
+      this.walkRaf = 0;
+      const w = this.walk;
+      if (!w || !this.walkWorld || !this.active) return;
+      const dt = Math.min(0.05, (now - this.walkLast) / 1000);
+      this.walkLast = now;
+      let moving = false;
+      const speed = 1600; // mm/s
+      const k = w.keys;
+      const turn = (k.has('arrowleft') || k.has('q') ? -1 : 0) + (k.has('arrowright') || k.has('e') ? 1 : 0);
+      if (turn) {
+        w.yaw += turn * 1.6 * dt;
+        moving = true;
+      }
+      const fwd = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
+      const strafe = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0);
+      if (fwd || strafe) {
+        w.target = null;
+        const dx = Math.cos(w.yaw) * fwd - Math.sin(w.yaw) * strafe;
+        const dy = Math.sin(w.yaw) * fwd + Math.cos(w.yaw) * strafe;
+        const n = Math.hypot(dx, dy) || 1;
+        w.pos = walkStep(this.walkWorld, w.pos, { x: w.pos.x + (dx / n) * speed * dt, y: w.pos.y + (dy / n) * speed * dt });
+        moving = true;
+      } else if (w.target) {
+        const ddx = w.target.x - w.pos.x;
+        const ddy = w.target.y - w.pos.y;
+        const d = Math.hypot(ddx, ddy);
+        const step = Math.min(d, speed * 1.3 * dt);
+        // 가는 방향으로 시선을 부드럽게 돌림
+        const want = Math.atan2(ddy, ddx);
+        let diff = want - w.yaw;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        w.yaw += diff * Math.min(1, dt * 4);
+        const next = walkStep(this.walkWorld, w.pos, { x: w.pos.x + (ddx / (d || 1)) * step, y: w.pos.y + (ddy / (d || 1)) * step });
+        const progressed = Math.hypot(next.x - w.pos.x, next.y - w.pos.y);
+        w.pos = next;
+        if (d < 30 || progressed < 0.5) w.target = null;
+        moving = true;
+      }
+      this.updateWalkCamera();
+      this.renderNow();
+      if (moving && (w.target || k.size)) this.walkRaf = requestAnimationFrame(tick);
+    };
+    this.walkRaf = requestAnimationFrame(tick);
+  }
+
+  private stopWalkAnim(): void {
+    if (this.walkRaf) cancelAnimationFrame(this.walkRaf);
+    this.walkRaf = 0;
+  }
+
+  private onKey(e: KeyboardEvent, down: boolean): void {
+    if (!this.walk || !this.active) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    const key = e.key.toLowerCase();
+    if (!['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (down) this.walk.keys.add(key);
+    else this.walk.keys.delete(key);
+    if (down) this.ensureWalkAnim();
+  }
+
+  private onWheel(e: WheelEvent): void {
+    if (!this.walk || !this.walkWorld) return;
+    e.preventDefault();
+    const w = this.walk;
+    const d = Math.max(-400, Math.min(400, -e.deltaY * 2));
+    w.target = null;
+    w.pos = walkStep(this.walkWorld, w.pos, { x: w.pos.x + Math.cos(w.yaw) * d, y: w.pos.y + Math.sin(w.yaw) * d });
+    this.updateWalkCamera();
+    this.requestRender();
+  }
+
   // ───────────── 카메라 ─────────────
   setProjection(kind: 'perspective' | 'orthographic'): void {
+    if (this.walk && kind === 'orthographic') return;
     const prev = this.camera;
     const next = kind === 'perspective' ? this.persp : this.ortho;
     if (prev === next) return;
@@ -415,6 +801,10 @@ export class Renderer3D {
   }
 
   setPreset(preset: CameraPreset, target?: { x: number; y: number; size: number }): void {
+    if (this.walk) {
+      this.stopWalk(preset); // 걷기 종료 후 이 함수가 다시 호출됨
+      if (!target) return;
+    }
     const c = target ? new THREE.Vector3(target.x * MM, 0, target.y * MM) : this.center.clone();
     const size = target ? target.size * MM : this.extent;
     // 세로로 긴 화면(모바일)에서는 가로 시야가 좁으므로 거리를 늘림
@@ -488,6 +878,11 @@ export class Renderer3D {
       return;
     }
     this.downPos = { x: e.clientX, y: e.clientY };
+    this.lastPos = { x: e.clientX, y: e.clientY };
+    if (this.walk) {
+      this.renderer.domElement.setPointerCapture(e.pointerId);
+      return;
+    }
     if (this.store.ui.mode !== 'edit') return;
     const hit = this.pick(e);
     const ud = hit?.object.userData as { kind?: string; id?: string } | undefined;
@@ -505,6 +900,19 @@ export class Renderer3D {
   }
 
   private onMove(e: PointerEvent): void {
+    if (this.walk) {
+      // 끌어서 둘러보기 (화면을 잡아 끄는 방향과 반대로 시선 이동)
+      if (!this.downPos || !this.lastPos || !e.isPrimary) return;
+      const dx = e.clientX - this.lastPos.x;
+      const dy = e.clientY - this.lastPos.y;
+      this.lastPos = { x: e.clientX, y: e.clientY };
+      const k = (this.persp.fov * Math.PI) / 180 / Math.max(1, this.height);
+      this.walk.yaw -= dx * k;
+      this.walk.pitch = Math.max(-1.2, Math.min(1.2, this.walk.pitch + dy * k));
+      this.updateWalkCamera();
+      this.requestRender();
+      return;
+    }
     if (!this.dragFurniture) return;
     const f = activeFurniture(this.store.project).find((x) => x.id === this.dragFurniture!.id);
     if (!f) return;
@@ -537,8 +945,33 @@ export class Renderer3D {
     }
     const d = this.downPos;
     this.downPos = null;
+    this.lastPos = null;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
     if (wasDrag) return;
+    // 걷기 중 탭: 가구/설비/문은 선택, 그 외(바닥·벽)는 그 지점으로 걸어감
+    if (this.walk) {
+      const hit = this.pick(e);
+      const ud = hit?.object.userData as { kind?: 'wall' | 'room' | 'opening' | 'fixture' | 'furniture'; id?: string } | undefined;
+      if (ud?.id && (ud.kind === 'furniture' || ud.kind === 'fixture')) {
+        this.store.select({ kind: ud.kind, id: ud.id });
+        return;
+      }
+      const fp = this.floorPoint(e, 0);
+      if (!fp) return;
+      const tgt = { x: fp.x / MM, y: fp.z / MM };
+      const w = this.walk;
+      // 너무 멀면 (창밖 등) 12m 까지만
+      const d2 = Math.hypot(tgt.x - w.pos.x, tgt.y - w.pos.y);
+      const lim = Math.min(1, 12000 / Math.max(1, d2));
+      w.target = { x: w.pos.x + (tgt.x - w.pos.x) * lim, y: w.pos.y + (tgt.y - w.pos.y) * lim };
+      // 벽 바로 앞에서 멈추도록 목표를 몸 반지름만큼 당김
+      if (this.walkWorld && !canStand(this.walkWorld, w.target)) {
+        const dd = Math.hypot(w.target.x - w.pos.x, w.target.y - w.pos.y) || 1;
+        w.target = { x: w.target.x - ((w.target.x - w.pos.x) / dd) * BODY_RADIUS, y: w.target.y - ((w.target.y - w.pos.y) / dd) * BODY_RADIUS };
+      }
+      this.ensureWalkAnim();
+      return;
+    }
     // 탭 → 선택
     const hit = this.pick(e);
     const ud = hit?.object.userData as { kind?: 'wall' | 'room' | 'opening' | 'fixture' | 'furniture'; id?: string } | undefined;

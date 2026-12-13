@@ -57,6 +57,7 @@ export interface InspectorCtx {
   validation(): ValidationResult;
   structureIssues(): Issue[];
   focusRoom(id: string | null): void;
+  walkRoom(id: string): void;
   zoomTo(minX: number, minY: number, maxX: number, maxY: number): void;
 }
 
@@ -215,7 +216,10 @@ export class Inspector {
             ['가구', inRoom.length ? inRoom.map((f) => f.name).join(', ') : null],
             ['메모', r.memo],
           ]),
-          actions(button(h('span', null, icon('focus', 17), ' 3D로 보기'), () => this.ctx.focusRoom(r.id), { class: 'btn' })),
+          actions(
+            button(h('span', null, icon('focus', 17), ' 3D로 보기'), () => this.ctx.focusRoom(r.id), { class: 'btn' }),
+            button('🚶 걸어보기', () => this.ctx.walkRoom(r.id), { class: 'btn', title: '이 방에서 사람 눈높이로 집 안을 걸어 봅니다' }),
+          ),
         );
         return;
       }

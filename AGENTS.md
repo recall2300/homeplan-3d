@@ -20,7 +20,10 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ core/store.ts       상태(project, selection, ui) + 이벤트 + History
   ├─ renderers/renderer2d.ts  SVG (viewBox=mm), 라벨 크기는 CSS 변수 --u(=mm/px)
   ├─ editors/interaction2d.ts  pointer events (마우스/터치/핀치/휠)
-  ├─ renderers/renderer3d.ts  dynamic import, 온디맨드 렌더, OrbitControls
+  ├─ renderers/renderer3d.ts  dynamic import, 온디맨드 렌더, OrbitControls, 품질(realistic/simple), 걸어보기
+  │    textures3d.ts         캔버스로 만든 바닥 질감 (외부 이미지 금지)
+  ├─ furniture/shapes.ts      프리셋별 3D 부품(상자/원기둥) — 순수 데이터, 치수 상자 안에 들어가야 함
+  ├─ models/walk.ts           걸어보기 이동/벽 충돌 (순수 함수)
   ├─ ui/inspector.ts     선택 객체 속성 편집 (모바일: 하단 시트)
   ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
   ├─ validation/placement.ts  가구 배치 검증 (순수 함수)

@@ -8,7 +8,7 @@ import { Interaction2D } from '../editors/interaction2d';
 import { duplicateFurniture } from '../models/furniture';
 import { roomCentroid } from '../models/room';
 import { Renderer2D } from '../renderers/renderer2d';
-import type { CameraPreset, Renderer3D } from '../renderers/renderer3d';
+import type { CameraPreset, Quality3D, Renderer3D } from '../renderers/renderer3d';
 import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
 import { browserKV, fetchSharedProject, writeSharedMeta } from '../storage/shared';
 import { duplicateProject, type StorageAdapter } from '../storage/storage';
@@ -66,6 +66,7 @@ export class App {
       validation: () => this.validation(),
       structureIssues: () => this.structureIssues(),
       focusRoom: (id: string | null) => this.focusRoom(id),
+      walkRoom: (id: string) => this.walkRoom(id),
       zoomTo: (a: number, b: number, c: number, d: number) => {
         this.setView('2d');
         this.r2d.fitBox(a, b, c, d);
@@ -219,9 +220,28 @@ export class App {
     const r3 = this.r3d;
     const s = this.store.project.settings;
     const preset = (k: CameraPreset, label: string) => button(label, () => r3.setPreset(k), { class: 'chip' });
+    const q = r3.currentQuality;
+    const qualitySeg = h(
+      'div',
+      { class: 'seg small', role: 'group', 'aria-label': '3D 품질' },
+      button('사실적', () => this.setQuality3d('realistic'), { class: `seg-btn${q === 'realistic' ? ' active' : ''}`, title: '나무 바닥·타일·조명·그림자(데스크톱) 표시' }),
+      button('간단', () => this.setQuality3d('simple'), { class: `seg-btn${q === 'simple' ? ' active' : ''}`, title: '단색으로 가볍게 (오래된 기기에서 빠름)' }),
+    );
+    if (r3.walking) {
+      put(
+        t,
+        h('div', { class: 'chip-row' },
+          button('■ 걷기 끝내기', () => r3.stopWalk(), { class: 'chip active' }),
+          qualitySeg,
+        ),
+      );
+      return;
+    }
     put(
       t,
-      h('div', { class: 'chip-row' }, preset('aerial', '조감'), preset('top', '상단'), preset('front', '정면'), preset('side', '측면'),
+      h('div', { class: 'chip-row' },
+        button('🚶 걸어보기', () => this.walkRoom(), { class: 'chip primary-chip', title: '사람 눈높이로 집 안을 걸어 봅니다 (선택한 방 또는 거실에서 시작)' }),
+        preset('aerial', '조감'), preset('top', '상단'), preset('front', '정면'), preset('side', '측면'),
         button(r3.projection === 'perspective' ? '원근' : '직교', () => {
           r3.setProjection(r3.projection === 'perspective' ? 'orthographic' : 'perspective');
           this.render3DToolbar();
@@ -233,6 +253,7 @@ export class App {
       !this.tb3dOpen ? null : h(
         'div',
         { class: 'chip-row' },
+        qualitySeg,
         checkbox(s.showWalls, (v) => this.store.commit('벽 표시', (p) => (p.settings.showWalls = v)), '벽'),
         checkbox(s.showCeiling, (v) => this.store.commit('천장 표시', (p) => (p.settings.showCeiling = v)), '천장'),
         checkbox(s.showFurniture, (v) => this.store.commit('가구 표시', (p) => (p.settings.showFurniture = v)), '가구'),
@@ -532,7 +553,8 @@ export class App {
         .then((mod) => {
           if (!mod.webglAvailable()) throw new Error('WebGL 사용 불가');
           clear(this.stage3d);
-          this.r3d = new mod.Renderer3D(this.stage3d, this.store);
+          this.r3d = new mod.Renderer3D(this.stage3d, this.store, this.quality3d());
+          this.r3d.onWalkChange = () => this.render3DToolbar();
           return this.r3d;
         })
         .catch(async (e) => {
@@ -557,6 +579,37 @@ export class App {
   private fitAll(): void {
     if (this.store.ui.view === '2d') this.r2d.fit();
     else this.r3d?.setPreset('aerial');
+  }
+
+  /** 사람 눈높이로 집 안 걷기 (roomId 방에서 시작, 없으면 선택한 방 또는 거실) */
+  private async walkRoom(roomId?: string | null): Promise<void> {
+    if (!this.webgl) return;
+    const sel = this.store.selection;
+    const id = roomId ?? (sel?.kind === 'room' ? sel.id : this.store.ui.focusRoomId);
+    if (this.store.ui.focusRoomId) this.store.setUI({ focusRoomId: null });
+    await this.setView('3d');
+    const r3 = this.r3d;
+    if (!r3) return;
+    if (!r3.startWalk(id)) toast('걸을 수 있는 위치를 찾지 못했습니다');
+    if (isNarrow()) this.store.select(null); // 하단 시트가 화면을 가리지 않게
+  }
+
+  private quality3d(): Quality3D {
+    try {
+      return localStorage.getItem('homeplan3d:quality3d') === 'simple' ? 'simple' : 'realistic';
+    } catch {
+      return 'realistic';
+    }
+  }
+
+  private setQuality3d(q: Quality3D): void {
+    try {
+      localStorage.setItem('homeplan3d:quality3d', q);
+    } catch {
+      /* 저장 불가: 이번 세션만 */
+    }
+    this.r3d?.setQuality(q);
+    this.render3DToolbar();
   }
 
   private focusRoom(id: string | null): void {
@@ -800,6 +853,7 @@ export class App {
       const sel = st.selection;
       const f = sel?.kind === 'furniture' ? activeFurniture(st.project).find((x) => x.id === sel.id) : undefined;
       if (e.key === 'Escape') {
+        if (this.r3d?.walking && st.ui.view === '3d') return this.r3d.stopWalk();
         if (st.ui.tool !== 'select') this.setTool('select');
         else if (st.ui.panel !== 'none') st.setUI({ panel: 'none' });
         else st.select(null);
