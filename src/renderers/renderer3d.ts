@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Vec2, bbox, pointInPolygon, snapTo } from '../core/geometry';
-import { activeFurniture, type RoomType } from '../core/project';
+import { activeFurniture, type Fixture, type RoomType } from '../core/project';
 import type { Store } from '../core/store';
 import { furnitureParts, isFrontDisc, type PartTone } from '../furniture/shapes';
 import { doorSwing, openingGeom } from '../models/opening';
@@ -344,6 +344,52 @@ export class Renderer3D {
     this.labels = [];
   }
 
+  /** 콘센트·스위치·랜포트: 벽에 붙은 판 + 구멍/버튼 (얇은 쪽이 벽 방향) */
+  private buildWallPlate(f: Fixture, dim: boolean): void {
+    const T = THREE;
+    const g = new T.Group();
+    g.position.set(f.x * MM, (f.z + f.h / 2) * MM, f.y * MM);
+    g.rotation.y = -(f.rotation * Math.PI) / 180;
+    const ud = { kind: 'fixture', id: f.id };
+    const op = dim ? 0.15 : 1;
+    const thinX = f.w <= f.d;
+    const thin = Math.max(8, Math.min(f.w, f.d));
+    const long = Math.max(f.w, f.d);
+    const part = (mat: THREE.Material, along: number, h: number, depth: number, off: number, dz = 0) => {
+      const m = new T.Mesh(this.box, mat);
+      if (thinX) {
+        m.scale.set(depth * MM, h * MM, along * MM);
+        m.position.set(0, dz * MM, off * MM);
+      } else {
+        m.scale.set(along * MM, h * MM, depth * MM);
+        m.position.set(off * MM, dz * MM, 0);
+      }
+      m.userData = ud;
+      g.add(m);
+      this.pickables.push(m);
+    };
+    part(this.surface(f.color || '#e9e9e6', op, 0.4), long, f.h, thin, 0);
+    // 앞뒤 양면에 표시 (벽 안쪽 면은 가려짐) — 구멍/버튼은 판보다 조금 더 두껍게
+    if (f.type === 'outlet') {
+      const n = Math.max(1, Math.round(long / 75));
+      const hole = this.surface('#5b5b5b', op, 0.7);
+      for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * (long / n);
+        part(hole, 34, 34, thin + 4, off);
+      }
+    } else if (f.type === 'switch') {
+      const n = Math.max(1, Math.round(long / 60));
+      const btn = this.surface('#fbfbf9', op, 0.3);
+      for (let i = 0; i < n; i++) {
+        const off = (i - (n - 1) / 2) * (long / n);
+        part(btn, long / n - 14, f.h - 30, thin + 6, off);
+      }
+    } else {
+      part(this.surface('#3f6fb0', op, 0.6), 22, 18, thin + 4, 0);
+    }
+    this.root.add(g);
+  }
+
   private addBox(material: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number, rotY: number, ud?: object, parent: THREE.Object3D = this.root): THREE.Mesh {
     const mesh = new THREE.Mesh(this.box, material);
     mesh.scale.set(sx, sy, sz);
@@ -499,7 +545,10 @@ export class Renderer3D {
 
     // 고정 설비
     for (const f of p.fixtures) {
-      if (['outlet', 'lan', 'switch'].includes(f.type)) continue;
+      if (['outlet', 'lan', 'switch'].includes(f.type)) {
+        this.buildWallPlate(f, focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false);
+        continue;
+      }
       const dim = focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false;
       const mesh = this.addBox(this.surface(f.color, dim ? 0.15 : 1, 0.8), f.w * MM, f.h * MM, f.d * MM, f.x * MM, (f.z + f.h / 2) * MM, f.y * MM, -(f.rotation * Math.PI) / 180, { kind: 'fixture', id: f.id });
       this.pickables.push(mesh);

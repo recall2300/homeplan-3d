@@ -17,7 +17,7 @@ function oldStyle() {
   const st = p.rooms.find((r) => r.id === 'room_storage1')!;
   st.name = '안방 수납 (추정)';
   st.type = 'storage';
-  p.fixtures = p.fixtures.filter((f) => f.type !== 'switch');
+  p.fixtures = p.fixtures.filter((f) => !['switch', 'outlet'].includes(f.type) && !f.name.includes('에어컨 배관'));
   p.openings.find((o) => o.id === 'op5')!.name = '안방 수납 문';
   return p;
 }
@@ -40,7 +40,7 @@ describe('사진 기준 구조 보정', () => {
       expect(pick(p.openings.find((o) => o.id === id)!), id).toEqual(pick(d.openings.find((o) => o.id === id)!));
     }
     expect(p.rooms.find((r) => r.id === 'room_storage1')!.name).toBe('대피공간');
-    const sw = (q: typeof p) => q.fixtures.filter((f) => f.type === 'switch').map((f) => [f.name, f.x, f.y, f.z, f.w, f.d, f.h]).sort();
+    const sw = (q: typeof p) => q.fixtures.filter((f) => ['switch', 'outlet', 'aircon'].includes(f.type)).map((f) => [f.name, f.x, f.y, f.z, f.w, f.d, f.h]).sort();
     expect(sw(p)).toEqual(sw(d));
     expect(fixDressroomFromPhotos(p)).toEqual([]); // 두 번째는 변경 없음
   });
@@ -55,5 +55,18 @@ describe('사진 기준 구조 보정', () => {
     const op4 = p.openings.find((o) => o.id === 'op4')!;
     expect(op4.type).toBe('door');
     expect(op4.width.value).toBe(700);
+  });
+});
+
+describe('안방 사진 설비', () => {
+  it('이전 보정의 1개짜리 스위치를 2개짜리로 교체하고 콘센트 추가', () => {
+    const p = loadDefault();
+    p.fixtures = p.fixtures.filter((f) => !f.name.startsWith('안방 ') || f.type === 'closet');
+    p.fixtures.push({ id: 'fx_ph1', type: 'switch', name: '안방 조명 스위치', x: 4040, y: 5460, z: 1050, w: 20, d: 120, h: 120, rotation: 0, color: '#c9c9c9', status: 'estimated' });
+    const ch = fixDressroomFromPhotos(p);
+    expect(ch.some((c) => c.includes('2개로'))).toBe(true);
+    expect(p.fixtures.filter((f) => f.name === '안방 스위치 (2개)').length).toBe(1);
+    expect(p.fixtures.filter((f) => f.type === 'outlet' && f.name.startsWith('안방')).length).toBe(3);
+    expect(fixDressroomFromPhotos(p)).toEqual([]);
   });
 });

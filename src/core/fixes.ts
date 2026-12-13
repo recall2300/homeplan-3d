@@ -5,7 +5,7 @@
  * - 현재 형상(실측 반영으로 기준선이 옮겨졌을 수 있음)을 기준으로 위치를 다시 계산한다.
  */
 import { bbox } from './geometry';
-import type { Opening, Project } from './project';
+import type { Fixture, Opening, Project } from './project';
 import { roomPolygon } from '../models/room';
 import { wallGeom } from '../models/wall';
 
@@ -91,22 +91,32 @@ export function fixDressroomFromPhotos(p: Project): string[] {
   const master = p.rooms.find((r) => r.id === 'room_master');
   if (master) {
     const mb = bbox(roomPolygon(p, master));
-    const add = (name: string, x0: number, y0: number, x1: number, y1: number, h: number, color: string) => {
+    const add = (name: string, x0: number, y0: number, x1: number, y1: number, h: number, color: string, type: Fixture['type'] = 'switch', z = 1050) => {
       if (p.fixtures.some((f) => f.name === name)) return false;
       let n = 1;
       while (p.fixtures.some((f) => f.id === `fx_ph${n}`)) n++;
       p.fixtures.push({
-        id: `fx_ph${n}`, type: 'switch', name, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 1050,
+        id: `fx_ph${n}`, type, name, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z,
         w: x1 - x0, d: y1 - y0, h, rotation: 0, color, status: 'estimated', memo: '사진 기준 위치(추정)',
       });
       return true;
     };
+    // 이전 보정에서 넣은 1개짜리 → 사진상 2개 스위치로 교체
+    const old = p.fixtures.find((f) => f.name === '안방 조명 스위치' && f.status !== 'measured');
+    if (old) {
+      Object.assign(old, { name: '안방 스위치 (2개)', x: mb.maxX - 60, y: mb.minY + 1240, z: 1060, w: 20, d: 220, h: 90 });
+      changes.push('안방 스위치를 2개로 수정');
+    }
     const added = [
-      add('안방 조명 스위치', mb.maxX - 70, mb.minY + 1050, mb.maxX - 50, mb.minY + 1170, 120, '#c9c9c9'),
+      add('안방 스위치 (2개)', mb.maxX - 70, mb.minY + 1130, mb.maxX - 50, mb.minY + 1350, 90, '#c9c9c9', 'switch', 1060),
+      add('안방 에어컨 배관 단자', mb.maxX - 80, mb.minY + 1530, mb.maxX - 50, mb.minY + 1730, 180, '#d9d9d6', 'aircon', 1850),
+      add('안방 에어컨 콘센트', mb.maxX - 70, mb.minY + 2630, mb.maxX - 50, mb.minY + 2710, 90, '#e9e9e6', 'outlet', 2020),
+      add('안방 콘센트 (동쪽 벽)', mb.maxX - 70, mb.minY + 1830, mb.maxX - 50, mb.minY + 1990, 80, '#e9e9e6', 'outlet', 220),
+      add('안방 콘센트 (북쪽 벽)', mb.minX + 2120, mb.minY + 50, mb.minX + 2280, mb.minY + 70, 80, '#e9e9e6', 'outlet', 220),
       add('안방 욕실 스위치 (환기·조명)', bb.minX - 70, bb.maxY - 1100, bb.minX - 50, bb.maxY - 940, 120, '#a9a9a9'),
       add('대피공간 조명 스위치', bb.minX - 70, bb.minY, bb.minX - 50, bb.minY + 80, 80, '#a9a9a9'),
     ].filter(Boolean).length;
-    if (added) changes.push(`사진에서 확인한 스위치 ${added}개 추가`);
+    if (added) changes.push(`사진에서 확인한 스위치·콘센트 ${added}개 추가`);
   }
   return changes;
 }
