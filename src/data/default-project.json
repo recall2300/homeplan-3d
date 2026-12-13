@@ -1546,8 +1546,8 @@
     },
     {
       "id": "room_storage1",
-      "name": "안방 수납 (추정)",
-      "type": "storage",
+      "name": "대피공간",
+      "type": "utility",
       "vertexIds": [
         "v15",
         "v19",
@@ -1772,39 +1772,15 @@
     },
     {
       "id": "op3",
-      "type": "opening",
-      "wallId": "w32",
-      "name": "드레스룸 입구",
-      "offset": {
-        "value": 500,
-        "status": "estimated"
-      },
-      "width": {
-        "value": 900,
-        "status": "estimated"
-      },
-      "height": {
-        "value": 2100,
-        "status": "estimated"
-      },
-      "sill": {
-        "value": 0,
-        "status": "estimated"
-      },
-      "hinge": "start",
-      "side": 1
-    },
-    {
-      "id": "op4",
       "type": "door",
-      "wallId": "w33",
-      "name": "안방 욕실 문",
+      "wallId": "w32",
+      "name": "드레스룸 문",
       "offset": {
-        "value": 100,
+        "value": 600,
         "status": "estimated"
       },
       "width": {
-        "value": 700,
+        "value": 850,
         "status": "estimated"
       },
       "height": {
@@ -1819,10 +1795,34 @@
       "side": -1
     },
     {
+      "id": "op4",
+      "type": "door",
+      "wallId": "w24",
+      "name": "안방 욕실 문",
+      "offset": {
+        "value": 1550,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 700,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": -1
+    },
+    {
       "id": "op5",
       "type": "door",
       "wallId": "w23",
-      "name": "안방 수납 문",
+      "name": "대피공간 문",
       "offset": {
         "value": 500,
         "status": "estimated"
@@ -2014,7 +2014,7 @@
       "id": "op13",
       "type": "window",
       "wallId": "w2",
-      "name": "안방 수납 창",
+      "name": "대피공간 창",
       "offset": {
         "value": 200,
         "status": "estimated"
@@ -2239,7 +2239,7 @@
       "d": 3450,
       "h": 2300,
       "rotation": 0,
-      "color": "#d8cdb9",
+      "color": "#eeebe3",
       "status": "estimated"
     },
     {

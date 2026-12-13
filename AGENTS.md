@@ -48,6 +48,9 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 | `referenceImage` | 원본 평면도 오버레이 (mm 위치/크기) |
 | `settings` | 표시·스냅·3D 시각화 옵션. `wallDisplayHeight`는 **시각화 전용** |
 
+### 실제 집 확인에 따른 구조 보정
+사진·실측으로 기본 도면이 틀린 것이 확인되면: (1) `scripts/build-default-project.ts` 수정·재생성 (2) 기존 사용자 데이터용 보정을 `core/fixes.ts`에 **멱등 함수**로 추가(조건이 맞을 때만, 꼭짓점·실측값은 건드리지 않음) → `main.ts`에서 시작 시 `store.commit`으로 1회 적용(되돌리기 가능) (3) `tests/fixes.test.ts`에 이전 형식 → 새 기본 도면 일치 테스트.
+
 ### 스키마 변경 절차
 1. `SCHEMA_VERSION` 증가 2. `storage/migrate.ts`의 `MIGRATIONS[이전버전]` 추가 3. `storage/validate.ts` 갱신 4. 이전 버전 JSON 불러오기 테스트 추가 5. `scripts/build-default-project.ts` 출력 갱신.
 

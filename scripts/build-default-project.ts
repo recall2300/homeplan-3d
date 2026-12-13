@@ -69,7 +69,7 @@ const roomsDef: RoomDef[] = [
   { id: 'room_master', name: '안방', type: 'bedroom', poly: rect(0, 4350, 4100, 7750) },
   { id: 'room_dress', name: '드레스룸', type: 'dressroom', poly: rect(0, 750, 1700, 4350) },
   { id: 'room_master_bath', name: '안방 욕실', type: 'bathroom', poly: rect(1700, 1950, 3500, 4350) },
-  { id: 'room_storage1', name: '안방 수납 (추정)', type: 'storage', poly: rect(1700, 750, 3500, 1950) },
+  { id: 'room_storage1', name: '대피공간', type: 'utility', poly: rect(1700, 750, 3500, 1950) }, // 사진 확인: 드레스룸 끝 오른쪽 문
   { id: 'room_balcony', name: '발코니', type: 'balcony', poly: rect(1250, 7750, 4100, 9000) },
   { id: 'room_outdoor', name: '실외기실 (추정)', type: 'utility', poly: rect(0, 7750, 1250, 9000) },
   { id: 'room_bed1', name: '작은방 1', type: 'bedroom', poly: rect(8350, 5750, 11300, 8850) },
@@ -84,9 +84,10 @@ interface OpeningDef {
 const openingsDef: OpeningDef[] = [
   { name: '현관문', type: 'door', from: [11950, 2050], to: [11950, 3000], toward: [12400, 2500], height: 2100 },
   { name: '안방 문', type: 'door', from: [4100, 4450], to: [4100, 5350], toward: [3600, 4900] },
-  { name: '드레스룸 입구', type: 'opening', from: [500, 4350], to: [1400, 4350] },
-  { name: '안방 욕실 문', type: 'door', from: [1800, 4350], to: [2500, 4350], toward: [2150, 3900] },
-  { name: '안방 수납 문', type: 'door', from: [1700, 1850], to: [1700, 1250], toward: [2100, 1550] },
+  // 사진 확인: 드레스룸 입구는 왼쪽 경첩 문(드레스룸 쪽으로 열림), 안방 욕실 문은 드레스룸 안 입구 옆
+  { name: '드레스룸 문', type: 'door', from: [600, 4350], to: [1450, 4350], toward: [1000, 3900] },
+  { name: '안방 욕실 문', type: 'door', from: [1700, 4200], to: [1700, 3500], toward: [2150, 3850] },
+  { name: '대피공간 문', type: 'door', from: [1700, 1850], to: [1700, 1250], toward: [2100, 1550] },
   { name: '발코니 미닫이문', type: 'sliding', from: [1500, 7750], to: [3800, 7750] },
   { name: '실외기실 문', type: 'door', from: [1250, 7900], to: [1250, 8600], toward: [1700, 8250] },
   { name: '다용도실 문', type: 'door', from: [8200, 1850], to: [8200, 1250], toward: [8600, 1550] },
@@ -95,7 +96,7 @@ const openingsDef: OpeningDef[] = [
   { name: '작은방2 문', type: 'door', from: [11400, 5750], to: [12300, 5750], toward: [11850, 6200] },
   // 창문
   { name: '드레스룸 창', type: 'window', from: [600, 750], to: [1400, 750], sill: 900, height: 1200 },
-  { name: '안방 수납 창', type: 'window', from: [1900, 750], to: [3300, 750], sill: 900, height: 1200 },
+  { name: '대피공간 창', type: 'window', from: [1900, 750], to: [3300, 750], sill: 900, height: 1200 },
   { name: '주방 창', type: 'window', from: [5750, 0], to: [6900, 0], sill: 1000, height: 1000 },
   { name: '다용도실 창', type: 'window', from: [8650, 750], to: [9900, 750], sill: 900, height: 1200 },
   { name: '현관 창', type: 'window', from: [10900, 750], to: [11800, 750], sill: 1100, height: 900 },
@@ -109,7 +110,7 @@ const openingsDef: OpeningDef[] = [
 // ── 고정 설비 (x0,y0,x1,y1 범위) ──
 interface FixtureDef { name: string; type: string; r: [number, number, number, number]; z?: number; h: number; color: string }
 const fixturesDef: FixtureDef[] = [
-  { name: '드레스룸 붙박이장', type: 'closet', r: [100, 850, 550, 4300], h: 2300, color: '#d8cdb9' },
+  { name: '드레스룸 붙박이장', type: 'closet', r: [100, 850, 550, 4300], h: 2300, color: '#eeebe3' }, // 사진: 흰색 평판 문
   { name: '벽체 수납 (추정)', type: 'closet', r: [3550, 800, 4050, 3950], h: 2300, color: '#d8cdb9' },
   { name: '기둥 (추정)', type: 'column', r: [3550, 3950, 4050, 4300], h: 2300, color: '#9a9a9a' },
   { name: '안방 욕실 샤프트', type: 'pipe', r: [3000, 2000, 3450, 2850], h: 2300, color: '#a7a7a7' },

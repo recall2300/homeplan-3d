@@ -1,8 +1,9 @@
 import './styles/main.css';
-import type { Project } from './core/project';
+import { cloneProject, type Project } from './core/project';
+import { fixDressroomFromPhotos } from './core/fixes';
 import { browserKV, decideShared, fetchSharedProject, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
-import { alertDialog, confirmDialog } from './ui/dialogs';
+import { alertDialog, confirmDialog, toast } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
 
 async function boot(): Promise<void> {
@@ -42,6 +43,14 @@ async function boot(): Promise<void> {
   }
   const app = new App(mount, adapter, persistent, project);
   (window as unknown as { homeplan: App }).homeplan = app;
+  // 실제 집 사진으로 확인한 구조 보정 (해당될 때만 1회, 되돌리기 가능)
+  const fixPreview = fixDressroomFromPhotos(cloneProject(app.store.project));
+  if (fixPreview.length) {
+    app.store.commit('사진 기준 구조 보정', (p) => {
+      fixDressroomFromPhotos(p);
+    });
+    toast(`사진 기준으로 구조를 고쳤습니다: ${fixPreview.join(', ')} (되돌리기 Ctrl+Z)`, 7000);
+  }
   if (loadError) {
     alertDialog(
       '저장된 프로젝트를 불러오지 못했습니다',
