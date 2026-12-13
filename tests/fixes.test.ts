@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPhotoFixes, fixBed1FromPhotos, fixDressroomFromPhotos, fixLivingKitchenFromPhotos } from '../src/core/fixes';
+import { applyPhotoFixes, fixBed1FromPhotos, fixBed2FromPhotos, fixDressroomFromPhotos, fixLivingKitchenFromPhotos } from '../src/core/fixes';
 import { applySolve, solveMeasurements } from '../src/core/measure-solver';
 import { loadDefault } from './helpers';
 
@@ -162,5 +162,24 @@ describe('작은방1 사진 보정', () => {
     w.sill = { value: 900, status: 'measured' };
     w.height = { value: 1200, status: 'measured' };
     expect(fixBed1FromPhotos(p)).toEqual([]);
+  });
+});
+
+describe('작은방2 사진 보정', () => {
+  it('이전 도면 → 새 기본 도면과 같아짐, 두 번째는 변경 없음', () => {
+    const p = loadDefault();
+    p.fixtures = p.fixtures.filter((f) => !f.name.startsWith('작은방2') || f.type === 'closet');
+    const c = p.fixtures.find((f) => f.name === '작은방2 붙박이장')!;
+    Object.assign(c, { x: 13525, y: 6125, w: 1450, d: 650, color: '#d8cdb9' });
+    const w = p.openings.find((o) => o.name === '작은방2 창')!;
+    w.sill.value = 900;
+    w.height.value = 1200;
+    expect(fixBed2FromPhotos(p).length).toBe(3);
+    const d = loadDefault();
+    expect(fx(p)).toEqual(fx(d));
+    expect(c.memo).toBeTruthy();
+    const dw = d.openings.find((o) => o.name === '작은방2 창')!;
+    expect([w.sill.value, w.height.value]).toEqual([dw.sill.value, dw.height.value]);
+    expect(fixBed2FromPhotos(p)).toEqual([]);
   });
 });

@@ -131,6 +131,7 @@ const DEFAULT_BOX: Record<string, Box> = {
   room_hall: { minX: 8350, minY: 4350, maxX: 12750, maxY: 5750 },
   room_utility2: { minX: 8200, minY: 750, maxX: 10450, maxY: 1950 },
   room_bed1: { minX: 8350, minY: 5750, maxX: 11300, maxY: 8850 },
+  room_bed2: { minX: 11300, minY: 5750, maxX: 14300, maxY: 8850 },
 };
 
 interface PhotoFixture {
@@ -323,7 +324,36 @@ export function fixBed1FromPhotos(p: Project): string[] {
   return changes;
 }
 
+/** 작은방2 묶음 (스위치가 없을 때 한 번 추가) */
+const PHOTO_BED2: PhotoFixture[] = [
+  { room: 'room_bed2', ax: 'min', ay: 'min', name: '작은방2 스위치', type: 'switch', r: [12345, 5800, 12425, 5820], z: 1080, h: 80, color: SW },
+  { room: 'room_bed2', ax: 'min', ay: 'min', name: '작은방2 온도조절기', type: 'other', r: [12340, 5800, 12430, 5820], z: 1300, h: 90, color: '#b9c0c6' },
+  { room: 'room_bed2', ax: 'min', ay: 'max', name: '작은방2 콘센트 (서쪽 벽, 단자)', type: 'outlet', r: [11350, 7520, 11370, 7680], z: 250, h: 90, color: OUT },
+  { room: 'room_bed2', ax: 'max', ay: 'min', name: '작은방2 콘센트 (동쪽 벽)', type: 'outlet', r: [14230, 6750, 14250, 6830], z: 250, h: 120, color: OUT },
+];
+
+/** 사진 확인(2026-12): 작은방2 — 붙박이장(문 옆~동쪽 벽, 흰색), 큰 창, 스위치·온도조절기·콘센트 */
+export function fixBed2FromPhotos(p: Project): string[] {
+  const changes: string[] = [];
+  const closet = p.fixtures.find((f) => f.name === '작은방2 붙박이장' && f.status !== 'measured' && Math.round(f.w) === 1450 && Math.round(f.d) === 650);
+  if (closet && reshapeFixture(p, closet, 'room_bed2', 'max', 'min', [12450, 5800, 14250, 6400], '작은방2 붙박이장', C)) {
+    closet.memo ??= '사진 확인: 흰 문 3짝, 문 쪽 옆면은 거울';
+    changes.push('작은방2 붙박이장 크기·색 수정');
+  }
+  const win = p.openings.find((o) => o.name === '작은방2 창' && o.type === 'window');
+  if (win && win.sill.status !== 'measured' && win.height.status !== 'measured' && win.sill.value === 900 && win.height.value === 1200) {
+    win.sill = { value: 600, status: 'estimated' };
+    win.height = { value: 1600, status: 'estimated' };
+    changes.push('작은방2 창 높이 수정');
+  }
+  if (!p.fixtures.some((f) => f.name === PHOTO_BED2[0].name)) {
+    const n = addPhotoFixtures(p, PHOTO_BED2);
+    if (n) changes.push(`작은방2 스위치·콘센트 등 ${n}개 추가`);
+  }
+  return changes;
+}
+
 /** 시작 시 적용하는 사진 기준 보정 전체 */
 export function applyPhotoFixes(p: Project): string[] {
-  return [...fixDressroomFromPhotos(p), ...fixLivingKitchenFromPhotos(p), ...fixBed1FromPhotos(p)];
+  return [...fixDressroomFromPhotos(p), ...fixLivingKitchenFromPhotos(p), ...fixBed1FromPhotos(p), ...fixBed2FromPhotos(p)];
 }
