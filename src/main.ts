@@ -21,19 +21,18 @@ async function boot(): Promise<void> {
     }
   }
   // 배포된 공유본(작성자가 올린 최신 배치) 확인
+  // - 처음 여는 기기: 공유본을 기다렸다가 그것으로 시작
+  // - 저장된 도면이 있으면: 바로 화면을 띄우고 공유본은 뒤에서 확인 (첫 화면 지연 없음)
   const kv = browserKV();
-  let askShared: Project | null = null;
-  if (!loadError) {
-    const shared = await fetchSharedProject();
-    if (shared) {
-      const decision = decideShared(project, shared, readSharedMeta(kv));
-      if (decision === 'use-shared') {
-        project = shared;
-        adapter.save(shared);
-        writeSharedMeta(kv, shared, shared);
-      } else if (decision === 'ask') {
-        askShared = shared;
-      }
+  const sharedPromise = loadError ? Promise.resolve(null) : fetchSharedProject();
+  let sharedHandled = !!loadError;
+  if (!project && !loadError) {
+    sharedHandled = true;
+    const shared = await sharedPromise;
+    if (shared && decideShared(null, shared, readSharedMeta(kv)) === 'use-shared') {
+      project = shared;
+      adapter.save(shared);
+      writeSharedMeta(kv, shared, shared);
     }
   }
   if (!project) {
@@ -42,24 +41,23 @@ async function boot(): Promise<void> {
     if (loadError) project.id = `prj_recovered_${Date.now().toString(36)}`;
     adapter.save(project);
   }
+  // 공유본 판단은 자동 보정 전 상태(저장돼 있던 그대로)로
+  const loaded = sharedHandled ? null : cloneProject(project);
   const app = new App(mount, adapter, persistent, project);
   (window as unknown as { homeplan: App }).homeplan = app;
-  // 실제 집 사진으로 확인한 구조 보정 (해당될 때만 1회, 되돌리기 가능)
-  const fixPreview = applyPhotoFixes(cloneProject(app.store.project));
-  if (fixPreview.length) {
-    app.store.commit('사진 기준 구조 보정', (p) => {
-      applyPhotoFixes(p);
-    });
-    toast(`사진 기준으로 구조를 고쳤습니다: ${fixPreview.join(', ')} (되돌리기 Ctrl+Z)`, 7000);
-  }
+  autoFixes(app);
   if (loadError) {
     alertDialog(
       '저장된 프로젝트를 불러오지 못했습니다',
       `${loadError}\n\n기본 구조로 시작합니다. 손상된 데이터는 덮어쓰지 않고 새 프로젝트로 저장합니다.`,
     );
   }
-  if (askShared) {
-    const shared = askShared;
+  const shared = loaded ? await sharedPromise : null;
+  const decision = shared && loaded ? decideShared(loaded, shared, readSharedMeta(kv)) : 'keep';
+  if (shared && decision === 'use-shared') {
+    app.replaceWithShared(shared, true);
+    autoFixes(app);
+  } else if (shared && decision === 'ask') {
     const ok = await confirmDialog(
       '새 공유본이 있습니다',
       `작성자가 "${shared.info.name}"을(를) 새로 올렸습니다.\n이 브라우저에서 고친 내용은 사라집니다. 최신 공유본으로 바꿀까요?\n(필요하면 먼저 메뉴 → JSON 저장으로 백업하세요)`,
@@ -73,14 +71,38 @@ async function boot(): Promise<void> {
       writeSharedMeta(kv, shared, null);
     }
   }
-  // 도면과 다른 실측값·벽 밖으로 나간 문/창문 자동 정리 (되돌리기 가능)
+  registerServiceWorker();
+  requestPersistentStorage();
+}
+
+/**
+ * 시작 시 자동 보정 (해당될 때만, 되돌리기 가능)
+ * 1) 실제 집 사진으로 확인한 구조 보정 2) 도면과 다른 실측값·벽 밖으로 나간 문/창문 정리
+ */
+function autoFixes(app: App): void {
+  const notes: string[] = [];
+  const fixPreview = applyPhotoFixes(cloneProject(app.store.project));
+  if (fixPreview.length) {
+    app.store.commit('사진 기준 구조 보정', (p) => {
+      applyPhotoFixes(p);
+    });
+    notes.push(`사진 기준 보정 ${fixPreview.length}건`);
+    console.info('사진 기준 보정:', fixPreview.join(', '));
+  }
   const rec = planReconcile(app.store.project);
   if (rec) {
     app.store.commit('실측값 자동 반영', (p) => rec.apply(p));
-    setTimeout(() => toast(`${rec.summary.join(' · ')} (되돌리기 Ctrl+Z)`, 6000), fixPreview.length ? 7200 : 0);
+    notes.push(rec.summary.join(' · '));
   }
-  registerServiceWorker();
-  requestPersistentStorage();
+  if (notes.length) {
+    const steps = notes.length;
+    toast(`${notes.join(' · ')}을 적용했습니다`, 6000, {
+      label: '되돌리기',
+      run: () => {
+        for (let i = 0; i < steps; i++) app.store.undo();
+      },
+    });
+  }
 }
 
 /** 브라우저가 저장 공간이 부족할 때 이 사이트 데이터를 임의로 지우지 않도록 요청 (지원 브라우저만, 실패해도 무시) */

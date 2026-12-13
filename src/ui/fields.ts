@@ -109,9 +109,9 @@ export function measuredRow(
 export function button(
   label: string | Node,
   onClick: () => void,
-  o: { class?: string; title?: string; disabled?: boolean } = {},
+  o: { class?: string; title?: string; disabled?: boolean; 'aria-label'?: string; 'aria-pressed'?: string } = {},
 ): HTMLButtonElement {
-  const b = h('button', { type: 'button', class: o.class ?? 'btn', title: o.title, disabled: o.disabled }, label) as HTMLButtonElement;
+  const b = h('button', { type: 'button', class: o.class ?? 'btn', title: o.title, disabled: o.disabled, 'aria-label': o['aria-label'], 'aria-pressed': o['aria-pressed'] }, label) as HTMLButtonElement;
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     onClick();

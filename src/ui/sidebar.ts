@@ -26,12 +26,14 @@ export class Sidebar {
   readonly el: HTMLElement;
   private tab: Tab = 'rooms';
   private tabsEl: HTMLElement;
+  private summaryEl: HTMLElement;
   private body: HTMLElement;
 
   constructor(private readonly ctx: SidebarCtx) {
+    this.summaryEl = h('div', { class: 'side-summary' });
     this.tabsEl = h('div', { class: 'tabs', role: 'tablist' });
     this.body = h('div', { class: 'side-body' });
-    this.el = h('nav', { class: 'sidebar', 'aria-label': '목록' }, this.tabsEl, this.body);
+    this.el = h('nav', { class: 'sidebar', 'aria-label': '목록' }, this.summaryEl, this.tabsEl, this.body);
   }
 
   setTab(t: Tab): void {
@@ -46,6 +48,7 @@ export class Sidebar {
       ['fixtures', '설비'],
       ['issues', '경고'],
     ];
+    this.renderSummary();
     clear(this.tabsEl);
     const issueCount = this.ctx.validation().issues.length / 1 + this.ctx.structureIssues().length;
     for (const [k, label] of tabs) {
@@ -71,6 +74,26 @@ export class Sidebar {
     else this.renderIssues();
   }
 
+  /** 집 전체 요약 (면적·방 수·천장 높이) */
+  private renderSummary(): void {
+    const p = this.ctx.store.project;
+    const total = p.rooms.reduce((a, r) => a + roomAreaM2(p, r), 0);
+    const ch = p.defaultCeilingHeight;
+    clear(this.summaryEl);
+    put(
+      this.summaryEl,
+      h('div', { class: 'sum-label' }, '실내 면적'),
+      h('div', { class: 'sum-big' }, h('b', null, total.toFixed(1)), h('span', null, '㎡'), h('em', null, `${m2ToPyeong(total).toFixed(1)}평`)),
+      h(
+        'div',
+        { class: 'sum-stats' },
+        h('div', null, h('b', null, String(p.rooms.length)), h('span', null, '공간')),
+        h('div', null, h('b', null, (ch.value / 1000).toFixed(2)), h('span', null, `천장 m${ch.status === 'measured' ? '' : ' (추정)'}`)),
+        h('div', null, h('b', null, String(activeScenario(p).furniture.length)), h('span', null, '가구')),
+      ),
+    );
+  }
+
   private renderRooms(): void {
     const { store } = this.ctx;
     const p = store.project;
@@ -92,8 +115,9 @@ export class Sidebar {
                 this.ctx.closePanels();
               },
             },
+            h('span', { class: `type-dot rt-${r.type}`, title: ROOM_TYPE_LABEL[r.type] }),
             h('span', { class: 'item-name' }, r.name),
-            h('span', { class: 'item-sub' }, `${ROOM_TYPE_LABEL[r.type]} · ${a.toFixed(1)}㎡ (${m2ToPyeong(a).toFixed(1)}평)`),
+            h('span', { class: 'item-sub num' }, `${a.toFixed(1)}㎡`, h('small', null, ` ${m2ToPyeong(a).toFixed(1)}평`)),
           ),
         ),
       );
@@ -103,7 +127,7 @@ export class Sidebar {
       this.body,
       list,
       focus ? button('3D 방 집중 해제', () => this.ctx.focusRoom(null), { class: 'btn full' }) : null,
-      h('p', { class: 'muted small' }, '방을 선택하면 오른쪽 패널에서 치수·천장 높이·실측 상태를 편집할 수 있습니다.'),
+      h('p', { class: 'side-foot' }, '방을 누르면 치수·천장 높이를 볼 수 있습니다. 치수 뒤 * 는 추정, ? 는 미측정.'),
     );
   }
 
@@ -250,6 +274,7 @@ export class Sidebar {
                 this.ctx.closePanels();
               },
             },
+            h('span', { class: `type-dot ft-${fx.type}` }),
             h('span', { class: 'item-name' }, fx.name),
             h('span', { class: 'item-sub' }, FIXTURE_TYPE_LABEL[fx.type]),
           ),

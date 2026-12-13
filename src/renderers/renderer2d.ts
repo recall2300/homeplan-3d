@@ -54,7 +54,10 @@ export class Renderer2D {
   private height = 1;
   private raf = 0;
   private dirtyContent = true;
-  private lastK = 0;
+  private lastLod = NaN;
+  private zoomAnim = 0;
+  /** 오른쪽에 떠 있는 속성 카드 폭(px): 전체 보기·선택 표시 때 가려지지 않게 */
+  insetRight = 0;
   /** 사용자가 화면을 직접 이동/확대했는지 (아니면 크기 변경 시 자동 맞춤) */
   private userMoved = false;
   private ro: ResizeObserver;
@@ -105,6 +108,10 @@ export class Renderer2D {
     else this.requestRender(false);
   }
 
+  get userMovedView(): boolean {
+    return this.userMoved;
+  }
+
   /** 화면 1px 당 mm */
   get u(): number {
     return 1 / this.view.k;
@@ -115,13 +122,26 @@ export class Renderer2D {
     return { x: this.view.ox + (clientX - r.left) / this.view.k, y: this.view.oy + (clientY - r.top) / this.view.k };
   }
 
-  zoomAt(clientX: number, clientY: number, factor: number): void {
+  zoomAt(clientX: number, clientY: number, factor: number, animate = false): void {
+    cancelAnimationFrame(this.zoomAnim);
     const before = this.screenToWorld(clientX, clientY);
-    const k = Math.min(2, Math.max(0.005, this.view.k * factor));
     const r = this.svg.getBoundingClientRect();
-    this.view = { k, ox: before.x - (clientX - r.left) / k, oy: before.y - (clientY - r.top) / k };
+    const k0 = this.view.k;
+    const k1 = Math.min(2, Math.max(0.005, k0 * factor));
+    const apply = (k: number) => {
+      this.view = { k, ox: before.x - (clientX - r.left) / k, oy: before.y - (clientY - r.top) / k };
+      this.requestRender(false);
+    };
     this.userMoved = true;
-    this.requestRender(false);
+    if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply(k1);
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const e = Math.min(1, (t - t0) / 160);
+      const ease = 1 - (1 - e) ** 3;
+      apply(k0 * Math.pow(k1 / k0, ease));
+      if (e < 1) this.zoomAnim = requestAnimationFrame(step);
+    };
+    this.zoomAnim = requestAnimationFrame(step);
   }
 
   panBy(dxPx: number, dyPx: number): void {
@@ -137,8 +157,9 @@ export class Renderer2D {
     const sx = (pt.x - this.view.ox) * this.view.k;
     const sy = (pt.y - this.view.oy) * this.view.k;
     const visibleH = this.height - bottomInsetPx;
-    if (sy > 70 && sy < visibleH - 30 && sx > 20 && sx < this.width - 20) return;
-    this.view.ox = pt.x - this.width / 2 / this.view.k;
+    const visibleW = this.width - this.insetRight;
+    if (sy > 70 && sy < visibleH - 30 && sx > 20 && sx < visibleW - 20) return;
+    this.view.ox = pt.x - visibleW / 2 / this.view.k;
     this.view.oy = pt.y - Math.max(120, visibleH / 2) / this.view.k;
     this.userMoved = true;
     this.requestRender(false);
@@ -156,13 +177,15 @@ export class Renderer2D {
     const p = this.store.project;
     const pts = p.vertices.length ? p.vertices : [{ x: 0, y: 0 }, { x: 10000, y: 8000 }];
     const b = bbox(pts);
-    const pad = 900;
+    const pad = this.width < 600 ? 250 : 700;
     const w = b.maxX - b.minX + pad * 2;
     const hh = b.maxY - b.minY + pad * 2;
-    const k = Math.min(this.width / w, this.height / hh);
+    // 오른쪽 속성 카드가 크게 가리면 그만큼 비켜서 맞춤
+    const visW = this.width - this.insetRight > this.width * 0.5 ? this.width - this.insetRight : this.width;
+    const k = Math.min(visW / w, this.height / hh);
     this.view = {
       k,
-      ox: b.minX - pad - (this.width / k - w) / 2,
+      ox: b.minX - pad - (visW / k - w) / 2,
       oy: b.minY - pad - (this.height / k - hh) / 2,
     };
     this.requestRender(false);
@@ -173,9 +196,10 @@ export class Renderer2D {
     const pad = 600;
     const w = maxX - minX + pad * 2;
     const hh = maxY - minY + pad * 2;
-    const k = Math.min(this.width / w, this.height / hh, 0.4);
+    const visW = Math.max(this.width * 0.5, this.width - this.insetRight);
+    const k = Math.min(visW / w, this.height / hh, 0.4);
     this.userMoved = true;
-    this.view = { k, ox: minX - pad - (this.width / k - w) / 2, oy: minY - pad - (this.height / k - hh) / 2 };
+    this.view = { k, ox: minX - pad - (visW / k - w) / 2, oy: minY - pad - (this.height / k - hh) / 2 };
     this.requestRender(false);
   }
 
@@ -193,10 +217,11 @@ export class Renderer2D {
     const { ox, oy, k } = this.view;
     this.svg.setAttribute('viewBox', `${ox} ${oy} ${this.width / k} ${this.height / k}`);
     this.svg.style.setProperty('--u', String(this.u));
-    // 확대 배율이 바뀌면 라벨 표시 수준(LOD)이 달라지므로 다시 그림
-    if (Math.abs(k - this.lastK) / k > 0.02) {
+    // 확대 배율 단계(LOD)가 바뀔 때만 데이터 레이어를 다시 그림 (라벨 크기는 CSS 변수로 자동)
+    const lod = Math.round(Math.log(k) / Math.log(1.15));
+    if (lod !== this.lastLod) {
       this.dirtyContent = true;
-      this.lastK = k;
+      this.lastLod = lod;
     }
     this.renderGrid();
     if (this.dirtyContent) {
@@ -212,8 +237,8 @@ export class Renderer2D {
     const p = this.store.project;
     if (!p.settings.showGrid) return;
     let step = p.settings.gridSize;
-    // 너무 촘촘하면 간격 확대
-    while (step * this.view.k < 8) step *= 2;
+    // 너무 촘촘하면 간격 확대 (화면에서 최소 18px)
+    while (step * this.view.k < 18) step *= 2;
     const x0 = Math.floor(this.view.ox / step) * step;
     const y0 = Math.floor(this.view.oy / step) * step;
     const x1 = this.view.ox + this.width / this.view.k;
@@ -399,8 +424,14 @@ export class Renderer2D {
         transform: `translate(${f.x} ${f.y}) rotate(${f.rotation})`,
       });
       if (small) {
-        grp.append(s('circle', { cx: 0, cy: 0, r: Math.max(60, Math.max(f.w, f.d) / 2), class: 'fixture-dot' }));
-        grp.append(s('text', { x: 0, y: 0, class: 'fixture-sym' }, f.type === 'outlet' ? '⏚' : f.type === 'lan' ? 'L' : 'S'));
+        // 콘센트·스위치: 작은 점. 확대했을 때만 기호 표시 (멀리서는 도면을 가리지 않게)
+        const near = this.view.k >= 0.11 || selected;
+        const r = (near ? 7 : 3.2) * this.u;
+        grp.removeAttribute('transform');
+        grp.setAttribute('transform', `translate(${f.x} ${f.y})`);
+        grp.append(s('circle', { cx: 0, cy: 0, r: Math.max(r, 10 * this.u), class: 'fixture-hit' }));
+        grp.append(s('circle', { cx: 0, cy: 0, r, class: 'fixture-dot' }));
+        if (near) grp.append(s('text', { x: 0, y: 0, class: 'fixture-sym' }, f.type === 'outlet' ? '⏚' : f.type === 'lan' ? 'L' : 'S'));
       } else {
         grp.append(s('rect', { x: -f.w / 2, y: -f.d / 2, width: f.w, height: f.d, class: 'fixture-box', fill: f.color }));
         if (f.type === 'pipe' || f.type === 'column') {

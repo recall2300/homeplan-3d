@@ -15,7 +15,7 @@ import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
 import { alertDialog, confirmDialog, toast } from './dialogs';
 import { clear, debounce, h, icon, isNarrow, put } from './dom';
-import { button, checkbox, numInput, row, section, select } from './fields';
+import { button, checkbox, fold, numInput, row, section, select } from './fields';
 import { Inspector } from './inspector';
 import { Sidebar } from './sidebar';
 
@@ -44,6 +44,7 @@ export class App {
   private topbar!: HTMLElement;
   private bottombar!: HTMLElement;
   private toolbar3d!: HTMLElement;
+  private zoomCtl!: HTMLElement;
   private panelHost!: HTMLElement;
   private saveIndicator!: HTMLElement;
   private undoBtn!: HTMLButtonElement;
@@ -100,11 +101,27 @@ export class App {
     this.stage2d = h('div', { class: 'stage-2d' });
     this.stage3d = h('div', { class: 'stage-3d', hidden: true });
     this.toolbar3d = h('div', { class: 'toolbar-3d', hidden: true });
-    this.stage = h('main', { class: 'stage' }, this.stage2d, this.stage3d, this.toolbar3d);
+    this.zoomCtl = h(
+      'div',
+      { class: 'zoom-ctl', role: 'group', 'aria-label': '확대/축소' },
+      button(icon('plus', 20), () => this.zoomStep(1.35), { class: 'zoom-btn', title: '확대', 'aria-label': '확대' }),
+      button(icon('minus', 20), () => this.zoomStep(1 / 1.35), { class: 'zoom-btn', title: '축소', 'aria-label': '축소' }),
+      button(icon('fit', 19), () => this.fitAll(), { class: 'zoom-btn', title: '전체 보기 (F)', 'aria-label': '전체 보기' }),
+    );
+    this.stage = h('main', { class: 'stage' }, this.stage2d, this.stage3d, this.toolbar3d, this.zoomCtl);
     this.bottombar = h('footer', { class: 'bottombar' });
     this.panelHost = h('div', { class: 'panel-host' });
     this.root.append(
-      h('div', { class: 'app' }, this.topbar, this.sidebar.el, this.stage, this.inspector.el, this.bottombar),
+      h(
+        'div',
+        { class: 'app' },
+        this.topbar,
+        this.sidebar.el,
+        h('div', { class: 'scrim', onclick: () => this.store.setUI({ panel: 'none' }) }),
+        this.stage,
+        this.inspector.el,
+        this.bottombar,
+      ),
       this.panelHost,
     );
     this.r2d = new Renderer2D(this.stage2d, this.store);
@@ -118,28 +135,36 @@ export class App {
     clear(this.topbar);
     const viewSeg = h(
       'div',
-      { class: 'seg', role: 'group', 'aria-label': '2D/3D 전환' },
-      button('2D', () => this.setView('2d'), { class: `seg-btn${ui.view === '2d' ? ' active' : ''}` }),
-      button('3D', () => this.setView('3d'), { class: `seg-btn${ui.view === '3d' ? ' active' : ''}`, disabled: !this.webgl, title: this.webgl ? '' : 'WebGL을 사용할 수 없어 3D 보기를 지원하지 않습니다' }),
+      { class: 'seg view-seg', role: 'group', 'aria-label': '2D/3D 전환' },
+      button('2D', () => this.setView('2d'), { class: `seg-btn${ui.view === '2d' ? ' active' : ''}`, 'aria-pressed': String(ui.view === '2d') }),
+      button('3D', () => this.setView('3d'), { class: `seg-btn${ui.view === '3d' ? ' active' : ''}`, 'aria-pressed': String(ui.view === '3d'), disabled: !this.webgl, title: this.webgl ? '' : 'WebGL을 사용할 수 없어 3D 보기를 지원하지 않습니다' }),
     );
-    const modeSeg = h(
-      'div',
-      { class: 'seg mode-seg', role: 'group', 'aria-label': '보기/편집 모드' },
-      button(h('span', null, icon('eye', 17), '보기'), () => this.store.setUI({ mode: 'view', tool: 'select', structureEdit: false }), {
-        class: `seg-btn${!edit ? ' active' : ''}`,
-        title: '보기 모드: 화면만 이동·회전하고, 누르면 정보를 봅니다 (가구가 움직이지 않음)',
-      }),
-      button(h('span', null, icon('edit', 17), '편집'), () => this.store.setUI({ mode: 'edit' }), {
-        class: `seg-btn${edit ? ' active edit' : ''}`,
-        title: '편집 모드: 가구 이동, 치수 입력',
-      }),
-    );
+    const modeBtn = edit
+      ? button(h('span', null, icon('check', 17), h('span', { class: 'lbl' }, '편집 완료')), () => this.store.setUI({ mode: 'view', tool: 'select', structureEdit: false }), {
+          class: 'btn mode-btn editing',
+          title: '편집을 마치고 보기 모드로 (가구가 움직이지 않음)',
+        })
+      : button(h('span', null, icon('edit', 17), h('span', { class: 'lbl' }, '편집')), () => this.store.setUI({ mode: 'edit' }), {
+          class: 'btn mode-btn',
+          title: '편집 모드: 가구 이동, 치수 입력',
+        });
     put(
       this.topbar,
-      h('div', { class: 'brand' }, h('span', { class: 'logo' }, 'HomePlan'), h('span', { class: 'proj-name', title: p.info.name }, p.info.name)),
-      edit ? h('div', { class: 'top-actions' }, this.undoBtn, this.redoBtn) : null,
-      h('div', { class: 'top-center' }, viewSeg, modeSeg),
-      h('div', { class: 'top-right' }, this.saveIndicator, button(icon('menu'), () => this.togglePanel('settings'), { class: 'icon-btn', title: '메뉴 · 설정 · 백업' })),
+      h(
+        'div',
+        { class: 'brand' },
+        h('span', { class: 'logo-mark', 'aria-hidden': 'true' }, icon('home', 18)),
+        h('span', { class: 'brand-text' }, h('span', { class: 'logo' }, 'HomePlan'), h('span', { class: 'proj-name', title: p.info.name }, p.info.name)),
+      ),
+      h('div', { class: 'top-center' }, viewSeg),
+      h(
+        'div',
+        { class: 'top-right' },
+        this.saveIndicator,
+        edit ? h('div', { class: 'top-actions' }, this.undoBtn, this.redoBtn) : null,
+        modeBtn,
+        button(icon('menu'), () => this.togglePanel('settings'), { class: 'icon-btn', title: '메뉴 · 설정 · 백업', 'aria-label': '메뉴' }),
+      ),
     );
     this.updateUndo();
     this.updateSaveIndicator();
@@ -148,13 +173,14 @@ export class App {
   private renderBottombar(): void {
     const ui = this.store.ui;
     clear(this.bottombar);
-    const b = (ic: string, label: string, onClick: () => void, active = false) =>
-      button(h('span', { class: 'bb' }, icon(ic, 22), h('span', { class: 'bb-label' }, label)), onClick, { class: `bb-btn${active ? ' active' : ''}` });
+    const b = (ic: string, label: string, onClick: () => void, active = false, disabled = false) =>
+      button(h('span', { class: 'bb' }, icon(ic, 22), h('span', { class: 'bb-label' }, label)), onClick, { class: `bb-btn${active ? ' active' : ''}`, disabled });
+    const walking = !!this.r3d?.walking && ui.view === '3d';
     put(
       this.bottombar,
       b('list', '목록', () => this.togglePanel('list'), ui.panel === 'list'),
       b('ruler', '측정', () => this.setTool(ui.tool === 'measure' ? 'select' : 'measure'), ui.tool === 'measure'),
-      b('fit', '전체 보기', () => this.fitAll()),
+      b('walk', walking ? '걷기 끝내기' : '걸어보기', () => (walking ? this.r3d?.stopWalk() : this.walkRoom()), walking, !this.webgl),
     );
   }
 
@@ -168,6 +194,7 @@ export class App {
     clear(box);
     const ui = this.store.ui;
     const p = this.store.project;
+    this.zoomCtl.hidden = ui.view !== '2d';
     if (ui.view !== '2d') {
       box.hidden = true;
       return;
@@ -178,7 +205,6 @@ export class App {
       button(h('span', null, icon(ic, 17), label), fn, { class: `tool-chip${active ? ' active' : ''} ${cls}`, title });
     put(
       box,
-      tb('fit', '전체 보기', '평면도 전체 보기 (F)', false, () => this.fitAll(), 'm-hide'),
       tb('ruler', '측정', '두 지점 사이 거리 측정 (M)', ui.tool === 'measure', () => this.setTool(ui.tool === 'measure' ? 'select' : 'measure'), 'm-hide'),
       p.referenceImage
         ? tb('layers', '원본 평면도', '원본 평면도 이미지를 겹쳐 보기', p.referenceImage.visible, () =>
@@ -303,48 +329,32 @@ export class App {
       'div',
       { class: 'panel-body' },
       section(
-        '프로젝트',
-        h(
-          'div',
-          { class: 'btn-row wrap' },
-          button('JSON 내보내기', () => exportProjectFile(this.store.project)),
-          button('JSON 불러오기', () => this.importJson()),
-          button('프로젝트 복제', () => this.duplicateCurrent()),
-          button('평면도 PNG 저장', () => this.exportPng()),
-          button('3D 화면 PNG 저장', () => this.export3dPng(), { disabled: !this.webgl }),
-        ),
-        h(
-          'div',
-          { class: 'btn-row wrap' },
-          button('공유본 불러오기', () => this.loadShared(), { title: '배포된 사이트의 shared/project.json (작성자가 올린 배치)' }),
-          button('공유용 파일로 내보내기', () => this.exportShared(), { title: 'project.json 으로 저장 → public/shared/ 에 넣고 배포하면 다른 사람에게 보입니다' }),
-        ),
-        list.length > 1
-          ? row(
-              '열기',
-              select(p.id, list.map((x) => [x.id, `${x.name} (${new Date(x.updatedAt).toLocaleDateString('ko-KR')})`] as [string, string]), (id) => this.openProject(id)),
-            )
-          : null,
-        h(
-          'div',
-          { class: 'btn-row wrap' },
-          button('새 프로젝트(평면도 기본 구조)', () => this.newProject(false)),
-          button('빈 프로젝트', () => this.newProject(true)),
-          button('현재 프로젝트 초기화', () => this.resetProject(), { class: 'btn danger' }),
-          list.length > 1 ? button('현재 프로젝트 삭제', () => this.deleteCurrent(), { class: 'btn danger' }) : null,
-        ),
-        h(
-          'p',
-          { class: 'notice' },
-          '⚠ 데이터는 이 기기·이 브라우저의 LocalStorage에만 자동 저장됩니다. 다른 기기(폰/PC)와 자동으로 공유되지 않으며, 브라우저 데이터 삭제 시 사라질 수 있습니다. 주기적으로 JSON 내보내기로 백업하고, 다른 기기에서는 JSON 불러오기로 옮기세요.',
-        ),
-      ),
-      section(
         '화면',
         row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
         checkbox(s.showDimensions, (v) => set('치수 표시', (pp) => (pp.settings.showDimensions = v)), '치수·면적 표시'),
         checkbox(s.showAllWallDims, (v) => set('모든 벽 치수', (pp) => (pp.settings.showAllWallDims = v)), '모든 벽 길이 항상 표시 (끄면 선택한 방·벽만)'),
         checkbox(s.showGrid, (v) => set('격자 표시', (pp) => (pp.settings.showGrid = v)), '격자 표시'),
+      ),
+      section(
+        '저장 · 공유',
+        h(
+          'div',
+          { class: 'btn-row wrap' },
+          button('평면도 PNG 저장', () => this.exportPng()),
+          button('3D 화면 PNG 저장', () => this.export3dPng(), { disabled: !this.webgl }),
+          button('JSON 내보내기', () => exportProjectFile(this.store.project)),
+          button('JSON 불러오기', () => this.importJson()),
+          button('공유본 불러오기', () => this.loadShared(), { title: '배포된 사이트의 shared/project.json (작성자가 올린 배치)' }),
+          button('공유용 파일로 내보내기', () => this.exportShared(), { title: 'project.json 으로 저장 → public/shared/ 에 넣고 배포하면 다른 사람에게 보입니다' }),
+        ),
+        h(
+          'p',
+          { class: 'notice' },
+          '데이터는 이 기기·이 브라우저에만 자동 저장됩니다. 다른 기기와 자동으로 공유되지 않고 브라우저 데이터를 지우면 사라질 수 있으니, 가끔 JSON 내보내기로 백업하세요.',
+        ),
+      ),
+      fold(
+        '편집 설정 (격자·스냅)',
         row('격자 간격', numInput(s.gridSize, (v) => set('격자 간격', (pp) => (pp.settings.gridSize = v)), { unit: 'mm', min: 10 })),
         checkbox(s.snapGrid, (v) => set('격자 스냅', (pp) => (pp.settings.snapGrid = v)), '격자 스냅'),
         row('스냅 간격', numInput(s.snapStep, (v) => set('스냅 간격', (pp) => (pp.settings.snapStep = v)), { unit: 'mm', min: 1 })),
@@ -352,7 +362,7 @@ export class App {
         row('최소 동선 여유', numInput(s.clearanceMin, (v) => set('동선 여유', (pp) => (pp.settings.clearanceMin = v)), { unit: 'mm', min: 0 })),
       ),
       img
-        ? section(
+        ? fold(
             '원본 평면도 오버레이',
             checkbox(img.visible, (v) => set('오버레이', (pp) => pp.referenceImage && (pp.referenceImage.visible = v)), '겹쳐 보기'),
             h('label', { class: 'range' }, '투명도', this.range(img.opacity * 100, 5, 100, 5, (v) => set('오버레이 투명도', (pp) => pp.referenceImage && (pp.referenceImage.opacity = v / 100)))),
@@ -367,9 +377,27 @@ export class App {
             button('다른 평면도 이미지 사용', () => this.replaceImage()),
             h('p', { class: 'muted small' }, '실측 구조와 맞지 않으면 위치/크기를 조정해 정합하세요 (비율 유지).'),
           )
-        : section('원본 평면도 오버레이', button('평면도 이미지 불러오기', () => this.replaceImage())),
-      section(
-        '도움말',
+        : fold('원본 평면도 오버레이', button('평면도 이미지 불러오기', () => this.replaceImage())),
+      fold(
+        '프로젝트 관리',
+        list.length > 1
+          ? row(
+              '열기',
+              select(p.id, list.map((x) => [x.id, `${x.name} (${new Date(x.updatedAt).toLocaleDateString('ko-KR')})`] as [string, string]), (id) => this.openProject(id)),
+            )
+          : null,
+        h(
+          'div',
+          { class: 'btn-row wrap' },
+          button('프로젝트 복제', () => this.duplicateCurrent()),
+          button('새 프로젝트(기본 구조)', () => this.newProject(false)),
+          button('빈 프로젝트', () => this.newProject(true)),
+          button('현재 프로젝트 초기화', () => this.resetProject(), { class: 'btn danger' }),
+          list.length > 1 ? button('현재 프로젝트 삭제', () => this.deleteCurrent(), { class: 'btn danger' }) : null,
+        ),
+      ),
+      fold(
+        '도움말 · 단축키',
         h(
           'ul',
           { class: 'help' },
@@ -413,6 +441,8 @@ export class App {
       const idx = active && this.inspector.el.contains(active) ? fields.indexOf(active) : -1;
       this.inspector.render();
       if (idx >= 0) (this.inspector.el.querySelectorAll('input,select,textarea,button')[idx] as HTMLElement | undefined)?.focus();
+      // 끌기(드래그) 중에는 속성 패널만 갱신 → 나머지는 끝날 때 한 번
+      if (this.store.inTransaction) return;
       this.sidebar.render();
       this.renderTopbar();
       this.renderBottombar();
@@ -432,7 +462,7 @@ export class App {
   /** 모바일: 선택한 객체가 하단 시트에 가려지지 않게 화면 이동 */
   private revealSelection(): void {
     const sel = this.store.selection;
-    if (!sel || !isNarrow() || this.store.ui.view !== '2d' || this.store.inTransaction) return;
+    if (!sel || this.store.ui.view !== '2d' || this.store.inTransaction) return;
     const p = this.store.project;
     let pt: Vec2 | null = null;
     if (sel.kind === 'room') {
@@ -457,6 +487,10 @@ export class App {
     // 시트는 슬라이드 애니메이션 중일 수 있으므로 transform 영향이 없는 높이로 계산
     const stageRect = this.stage.getBoundingClientRect();
     const open = this.inspector.el.classList.contains('open');
+    if (!isNarrow()) {
+      this.r2d.ensureVisible(pt, 0);
+      return;
+    }
     const inset = open ? Math.max(0, this.inspector.el.offsetHeight - (window.innerHeight - stageRect.bottom)) : 0;
     this.r2d.ensureVisible(pt, inset);
   }
@@ -465,10 +499,20 @@ export class App {
     this.onChange('replace');
   }
 
+  /** 속성 카드 표시: 선택했을 때 (데스크톱 편집 모드에서는 선택 없이도 프로젝트 정보) */
   private updateSheet(): void {
     const has = !!this.store.selection;
-    this.inspector.el.classList.toggle('open', has && this.store.ui.sheetOpen);
+    const narrow = isNarrow();
+    const open = narrow ? has && this.store.ui.sheetOpen : has || this.store.ui.mode === 'edit';
+    this.inspector.el.classList.toggle('open', open);
+    this.inspector.el.classList.toggle('no-sel', !has);
     this.root.querySelector('.app')?.classList.toggle('has-selection', has);
+    // 데스크톱: 오른쪽 떠 있는 카드만큼 평면도 가운데를 왼쪽으로
+    const inset = !narrow && open ? this.inspector.el.offsetWidth + 24 : 0;
+    if (inset !== this.r2d.insetRight) {
+      this.r2d.insetRight = inset;
+      if (!this.r2d.userMovedView) this.r2d.fit();
+    }
   }
 
   private updateUndo(): void {
@@ -547,7 +591,10 @@ export class App {
           if (!mod.webglAvailable()) throw new Error('WebGL 사용 불가');
           clear(this.stage3d);
           this.r3d = new mod.Renderer3D(this.stage3d, this.store, this.quality3d());
-          this.r3d.onWalkChange = () => this.render3DToolbar();
+          this.r3d.onWalkChange = () => {
+            this.render3DToolbar();
+            this.renderBottombar();
+          };
           return this.r3d;
         })
         .catch(async (e) => {
@@ -567,6 +614,12 @@ export class App {
     if (tool === 'wall') this.store.setUI({ mode: 'edit' });
     this.i2d.resetTool();
     this.store.setUI({ tool });
+  }
+
+  private zoomStep(factor: number): void {
+    const r = this.r2d.svg.getBoundingClientRect();
+    const visW = r.width - this.r2d.insetRight;
+    this.r2d.zoomAt(r.left + visW / 2, r.top + r.height / 2, factor, true);
   }
 
   private fitAll(): void {
@@ -657,14 +710,15 @@ export class App {
   }
 
   /** 공유본으로 교체 (확인은 호출하는 쪽에서) */
-  replaceWithShared(p: Project): void {
+  replaceWithShared(p: Project, quiet = false): void {
     this.autosave.flush();
     this.storage.save(p);
     writeSharedMeta(browserKV(), p, p);
+    const moved = this.r2d.userMovedView;
     this.store.replaceProject(p);
     this.store.setUI({ panel: 'none' });
-    this.r2d.fit();
-    toast('최신 공유본으로 열었습니다');
+    if (!quiet || !moved) this.r2d.fit();
+    toast(quiet ? '작성자의 최신 도면으로 업데이트했습니다' : '최신 공유본으로 열었습니다');
   }
 
   private exportShared(): void {

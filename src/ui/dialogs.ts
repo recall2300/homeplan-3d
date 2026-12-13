@@ -106,13 +106,29 @@ export async function impactDialog(title: string, impact: Impact, wallName: (id:
   return r === 'ok';
 }
 
-export function toast(message: string, ms = 2200): void {
+export function toast(message: string, ms = 2200, action?: { label: string; run: () => void }): void {
   let host = document.querySelector('.toast-host');
   if (!host) {
     host = h('div', { class: 'toast-host', 'aria-live': 'polite' });
     document.body.append(host);
   }
-  const t = h('div', { class: 'toast' }, message);
+  const t = h('div', { class: 'toast' }, h('span', { class: 'toast-msg' }, message));
+  const remove = () => {
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 180);
+  };
+  if (action) {
+    t.append(
+      h('button', {
+        type: 'button',
+        class: 'toast-act',
+        onclick: () => {
+          action.run();
+          remove();
+        },
+      }, action.label),
+    );
+  }
   host.append(t);
-  setTimeout(() => t.remove(), ms);
+  setTimeout(remove, ms);
 }
