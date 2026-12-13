@@ -25,7 +25,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
   ├─ validation/placement.ts  가구 배치 검증 (순수 함수)
   └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O,
-                         shared.ts (배포 공유본 public/shared/project.json, 첫 방문 시 사용)
+                         shared.ts (배포 공유본 public/shared/project.json, 접속 시 최신본 확인 `decideShared`)
 ```
 - `core/`, `models/`, `validation/`, `storage/{storage,validate,migrate}.ts` 는 **DOM 비의존 순수 로직** → vitest(node)로 테스트.
 - 3D 모듈은 `App.ensure3D()`에서만 import (지연 로딩). 2D 코드에서 three를 import하지 말 것.

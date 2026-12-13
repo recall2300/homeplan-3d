@@ -1,8 +1,8 @@
 import './styles/main.css';
 import type { Project } from './core/project';
-import { fetchSharedProject } from './storage/shared';
+import { browserKV, decideShared, fetchSharedProject, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
-import { alertDialog } from './ui/dialogs';
+import { alertDialog, confirmDialog } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
 
 async function boot(): Promise<void> {
@@ -18,10 +18,21 @@ async function boot(): Promise<void> {
       loadError = (e as Error).message;
     }
   }
-  if (!project && !loadError) {
-    // 처음 방문: 배포된 공유본이 있으면 그것으로 시작
-    project = await fetchSharedProject();
-    if (project) adapter.save(project);
+  // 배포된 공유본(작성자가 올린 최신 배치) 확인
+  const kv = browserKV();
+  let askShared: Project | null = null;
+  if (!loadError) {
+    const shared = await fetchSharedProject();
+    if (shared) {
+      const decision = decideShared(project, shared, readSharedMeta(kv));
+      if (decision === 'use-shared') {
+        project = shared;
+        adapter.save(shared);
+        writeSharedMeta(kv, shared, shared);
+      } else if (decision === 'ask') {
+        askShared = shared;
+      }
+    }
   }
   if (!project) {
     project = loadDefaultProject();
@@ -36,6 +47,21 @@ async function boot(): Promise<void> {
       '저장된 프로젝트를 불러오지 못했습니다',
       `${loadError}\n\n기본 구조로 시작합니다. 손상된 데이터는 덮어쓰지 않고 새 프로젝트로 저장합니다.`,
     );
+  }
+  if (askShared) {
+    const shared = askShared;
+    const ok = await confirmDialog(
+      '새 공유본이 있습니다',
+      `작성자가 "${shared.info.name}"을(를) 새로 올렸습니다.\n이 브라우저에서 고친 내용은 사라집니다. 최신 공유본으로 바꿀까요?\n(필요하면 먼저 메뉴 → JSON 저장으로 백업하세요)`,
+      '최신으로 바꾸기',
+      false,
+      '내 것 유지',
+    );
+    if (ok) {
+      app.replaceWithShared(shared);
+    } else {
+      writeSharedMeta(kv, shared, null);
+    }
   }
   registerServiceWorker();
 }

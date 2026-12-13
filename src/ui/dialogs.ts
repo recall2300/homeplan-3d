@@ -35,9 +35,9 @@ export async function alertDialog(title: string, message: string): Promise<void>
   await modal(title, h('div', { class: 'modal-body pre' }, message), [{ label: '확인', primary: true, value: 'ok' }]);
 }
 
-export async function confirmDialog(title: string, message: string, okLabel = '확인', danger = false): Promise<boolean> {
+export async function confirmDialog(title: string, message: string, okLabel = '확인', danger = false, cancelLabel = '취소'): Promise<boolean> {
   const r = await modal(title, h('div', { class: 'modal-body pre' }, message), [
-    { label: '취소', value: 'cancel' },
+    { label: cancelLabel, value: 'cancel' },
     { label: okLabel, primary: !danger, danger, value: 'ok' },
   ]);
   return r === 'ok';

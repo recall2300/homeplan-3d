@@ -10,7 +10,7 @@ import { roomCentroid } from '../models/room';
 import { Renderer2D } from '../renderers/renderer2d';
 import type { CameraPreset, Renderer3D } from '../renderers/renderer3d';
 import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
-import { fetchSharedProject } from '../storage/shared';
+import { browserKV, fetchSharedProject, writeSharedMeta } from '../storage/shared';
 import { duplicateProject, type StorageAdapter } from '../storage/storage';
 import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
@@ -607,11 +607,18 @@ export class App {
       return;
     }
     if (!(await confirmDialog('공유본 불러오기', `작성자가 올린 "${p.info.name}"로 바꿉니다. 이 브라우저에서 같은 프로젝트를 수정한 내용은 사라집니다.`, '불러오기'))) return;
+    this.replaceWithShared(p);
+  }
+
+  /** 공유본으로 교체 (확인은 호출하는 쪽에서) */
+  replaceWithShared(p: Project): void {
     this.autosave.flush();
     this.storage.save(p);
+    writeSharedMeta(browserKV(), p, p);
     this.store.replaceProject(p);
     this.store.setUI({ panel: 'none' });
     this.r2d.fit();
+    toast('최신 공유본으로 열었습니다');
   }
 
   private exportShared(): void {
