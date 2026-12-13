@@ -122,3 +122,19 @@ export function button(
 export function section(title: string, ...children: (HTMLElement | null | false)[]): HTMLElement {
   return h('section', { class: 'insp-section' }, h('h3', null, title), ...children.filter(Boolean));
 }
+
+/** 접을 수 있는 섹션 (부가 항목용) */
+export function fold(title: string, ...children: (HTMLElement | null | false)[]): HTMLElement {
+  const d = h('details', { class: 'insp-section fold' }, h('summary', null, title), ...children.filter(Boolean));
+  return d;
+}
+
+/** 읽기 전용 정보 행 */
+export function info(rows: [string, string | Node | null | undefined][]): HTMLElement {
+  const dl = h('dl', { class: 'info' });
+  for (const [k, v] of rows) {
+    if (v === null || v === undefined || v === '') continue;
+    dl.append(h('dt', null, k), h('dd', null, v));
+  }
+  return dl;
+}

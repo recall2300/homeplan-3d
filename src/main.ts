@@ -1,10 +1,11 @@
 import './styles/main.css';
 import type { Project } from './core/project';
+import { fetchSharedProject } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
 
-function boot(): void {
+async function boot(): Promise<void> {
   const mount = document.getElementById('app')!;
   const { adapter, persistent } = createDefaultStorage();
   let project: Project | null = null;
@@ -16,6 +17,11 @@ function boot(): void {
     } catch (e) {
       loadError = (e as Error).message;
     }
+  }
+  if (!project && !loadError) {
+    // 처음 방문: 배포된 공유본이 있으면 그것으로 시작
+    project = await fetchSharedProject();
+    if (project) adapter.save(project);
   }
   if (!project) {
     project = loadDefaultProject();

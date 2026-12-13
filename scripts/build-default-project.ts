@@ -263,7 +263,7 @@ const project = {
   },
   settings: {
     theme: 'system', gridSize: 500, showGrid: true, snapGrid: true, snapStep: 50, snapWall: true,
-    showDimensions: true, showFurniture: true, showCeiling: false, showWalls: true,
+    showDimensions: true, showAllWallDims: false, showFurniture: true, showCeiling: false, showWalls: true,
     wallDisplayHeight: null, wallOpacity: 1, clearanceMin: 600,
   },
 };

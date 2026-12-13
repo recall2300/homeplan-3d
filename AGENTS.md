@@ -24,7 +24,8 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ ui/inspector.ts     선택 객체 속성 편집 (모바일: 하단 시트)
   ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
   ├─ validation/placement.ts  가구 배치 검증 (순수 함수)
-  └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O
+  └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O,
+                         shared.ts (배포 공유본 public/shared/project.json, 첫 방문 시 사용)
 ```
 - `core/`, `models/`, `validation/`, `storage/{storage,validate,migrate}.ts` 는 **DOM 비의존 순수 로직** → vitest(node)로 테스트.
 - 3D 모듈은 `App.ensure3D()`에서만 import (지연 로딩). 2D 코드에서 three를 import하지 말 것.
@@ -45,6 +46,12 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 
 ### 스키마 변경 절차
 1. `SCHEMA_VERSION` 증가 2. `storage/migrate.ts`의 `MIGRATIONS[이전버전]` 추가 3. `storage/validate.ts` 갱신 4. 이전 버전 JSON 불러오기 테스트 추가 5. `scripts/build-default-project.ts` 출력 갱신.
+
+## UI 원칙
+- 기본은 **보기 모드**: 선택 시 `Inspector.renderSummary`(읽기 전용 카드). 편집 양식은 편집 모드에서만.
+- 2D 라벨은 최소화: 평소 방 이름·면적만, 상세 치수는 선택 시. 확대 배율에 따라 라벨 생략(LOD).
+- 버튼은 아이콘만 두지 말고 글자를 붙인다. 부가 편집 항목은 `fold()`로 접어 둔다.
+- 모바일: 선택 시 하단 시트에 가려지지 않게 `revealSelection()`으로 화면 이동.
 
 ## 주요 알고리즘
 - 벽 길이 변경: `planWallLength` → `VertexMoves` → `analyzeMoves`(복제본에 적용해 영향/충돌 계산) → 사용자 확인 → `applyVertexMoves`. `stretch`는 기준선 너머 모든 꼭짓점 평행 이동(직교 유지), `vertex`는 끝점만.

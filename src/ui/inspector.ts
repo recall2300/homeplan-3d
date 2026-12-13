@@ -4,6 +4,8 @@ import { dot } from '../core/geometry';
 import {
   activeFurniture,
   FIXTURE_TYPE_LABEL,
+  MEASURE_STATUS_LABEL,
+  type MeasureStatus,
   type Fixture,
   type Furniture,
   type Opening,
@@ -18,7 +20,7 @@ import {
 import type { Store } from '../core/store';
 import { duplicateFurniture, isIgnoredPair, stackOn } from '../models/furniture';
 import { createOpening, doorClearanceArea } from '../models/opening';
-import { planRoomResize, roomAreaM2, roomSize } from '../models/room';
+import { planRoomResize, roomAreaM2, roomAt, roomSize } from '../models/room';
 import {
   applyVertexMoves,
   deleteWall,
@@ -40,6 +42,8 @@ import {
   colorInput,
   measuredRow,
   numInput,
+  fold,
+  info,
   row,
   section,
   select,
@@ -105,6 +109,11 @@ export class Inspector {
     const p = store.project;
     const sel = store.selection;
     clear(this.body);
+    this.el.classList.toggle('view-mode', store.ui.mode === 'view');
+    if (store.ui.mode === 'view') {
+      this.renderSummary(p);
+      return;
+    }
     if (!sel) {
       this.title.textContent = '프로젝트';
       this.renderProject(p);
@@ -143,6 +152,151 @@ export class Inspector {
       }
     }
     this.title.textContent = '선택 없음';
+  }
+
+  // ───────────── 보기 모드: 읽기 전용 정보 카드 ─────────────
+  private renderSummary(p: Project): void {
+    const store = this.ctx.store;
+    const sel = store.selection;
+    const editBtn = button(h('span', null, icon('edit', 17), ' 편집하기'), () => store.setUI({ mode: 'edit' }), { class: 'btn' });
+    const st = (s: MeasureStatus) => h('span', { class: `st-badge st-${s}` }, MEASURE_STATUS_LABEL[s]);
+    const withSt = (text: string, s: MeasureStatus) => h('span', null, text, ' ', st(s));
+    if (!sel) {
+      this.title.textContent = p.info.name;
+      const totalArea = p.rooms.reduce((a, r) => a + roomAreaM2(p, r), 0);
+      const furn = activeFurniture(p);
+      const val = this.ctx.validation();
+      const scSel = select(p.activeScenarioId, p.scenarios.map((s) => [s.id, `${s.name} (가구 ${s.furniture.length}개)`] as [string, string]), (id) =>
+        store.commit('시나리오 전환', (pp) => (pp.activeScenarioId = id)),
+      );
+      put(
+        this.body,
+        info([
+          ['방', `${p.rooms.length}개`],
+          ['실내 면적', `약 ${totalArea.toFixed(1)}㎡ (${m2ToPyeong(totalArea).toFixed(1)}평)`],
+          ['천장 높이', withSt(`${f0(p.defaultCeilingHeight.value)} mm`, p.defaultCeilingHeight.status)],
+          ['가구', `${furn.length}개`],
+        ]),
+        p.scenarios.length > 1 ? row('배치안', scSel) : null,
+        val.issues.length
+          ? h('p', { class: 'warn-line' }, `⚠ 가구 배치 경고 ${new Set(val.issues.map((i) => i.message)).size}건 — 목록의 '경고' 탭에서 확인`)
+          : null,
+        h('div', { class: 'hint-card' },
+          h('strong', null, '사용 방법'),
+          h('ul', null,
+            h('li', null, '방·가구·벽을 누르면 정보를 볼 수 있습니다'),
+            h('li', null, '끌어서 화면 이동, 두 손가락(휠)으로 확대'),
+            h('li', null, '위의 3D 버튼으로 입체로 보기'),
+            h('li', null, '치수를 바꾸거나 가구를 옮기려면 ‘편집’'),
+          ),
+        ),
+        h('p', { class: 'muted small' }, '치수 뒤 * 는 추정값, ? 는 미측정입니다. 실측 전 추정 구조입니다.'),
+      );
+      return;
+    }
+    const actions = (...extra: (HTMLElement | null)[]) => h('div', { class: 'btn-row' }, ...extra.filter((x): x is HTMLElement => !!x), editBtn);
+    switch (sel.kind) {
+      case 'room': {
+        const r = p.rooms.find((x) => x.id === sel.id);
+        if (!r) break;
+        const size = roomSize(p, r);
+        const area = roomAreaM2(p, r);
+        const inRoom = activeFurniture(p).filter((f) => roomAt(p, { x: f.x, y: f.y })?.id === r.id);
+        this.title.textContent = r.name;
+        put(
+          this.body,
+          h('div', { class: 'big-stat' }, h('span', null, `${area.toFixed(1)}㎡`), h('small', null, `${m2ToPyeong(area).toFixed(1)}평`)),
+          info([
+            ['용도', ROOM_TYPE_LABEL[r.type]],
+            ['가로 (내부)', withSt(`${f0(size.innerWidth)} mm`, r.innerWidth.status === 'unmeasured' ? 'estimated' : r.innerWidth.status)],
+            ['세로 (내부)', withSt(`${f0(size.innerDepth)} mm`, r.innerDepth.status === 'unmeasured' ? 'estimated' : r.innerDepth.status)],
+            ['천장 높이', withSt(`${f0(r.ceilingHeight.value)} mm`, r.ceilingHeight.status)],
+            ['우물천장', r.trayCeiling.enabled ? withSt(`${f0(r.trayCeiling.height.value)} mm`, r.trayCeiling.height.status) : null],
+            ['가구', inRoom.length ? inRoom.map((f) => f.name).join(', ') : null],
+            ['메모', r.memo],
+          ]),
+          actions(button(h('span', null, icon('focus', 17), ' 3D로 보기'), () => this.ctx.focusRoom(r.id), { class: 'btn' })),
+        );
+        return;
+      }
+      case 'furniture': {
+        const f = activeFurniture(p).find((x) => x.id === sel.id);
+        if (!f) break;
+        const issues = [...new Set((this.ctx.validation().byFurniture.get(f.id) ?? []).map((i) => i.message))];
+        const room = roomAt(p, { x: f.x, y: f.y });
+        this.title.textContent = f.name;
+        put(
+          this.body,
+          h('div', { class: 'big-stat' }, h('span', null, `${f0(f.w)} × ${f0(f.d)}`), h('small', null, `높이 ${f0(f.h)} mm`)),
+          issues.length ? h('ul', { class: 'issues' }, ...issues.map((m) => h('li', null, m))) : h('p', { class: 'ok' }, '✓ 배치 문제 없음'),
+          info([
+            ['위치', room?.name ?? null],
+            ['바닥에서', f.z ? `${f0(f.z)} mm` : null],
+            ['브랜드', f.brand],
+            ['제품명', f.product],
+            ['가격', f.price ? `${f.price.toLocaleString('ko-KR')}원` : null],
+            ['링크', f.url && /^https?:\/\//.test(f.url) ? h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', class: 'link' }, '제품 페이지 열기') : null],
+            ['메모', f.memo],
+          ]),
+          actions(),
+        );
+        return;
+      }
+      case 'wall': {
+        const w = p.walls.find((x) => x.id === sel.id);
+        if (!w) break;
+        this.title.textContent = wallDisplayName(p, w);
+        put(
+          this.body,
+          info([
+            ['종류', WALL_KIND_LABEL[w.kind]],
+            ['길이 (중심선)', withSt(`${f0(wallGeom(p, w).length)} mm`, w.length.status)],
+            ['두께', w.kind === 'virtual' ? null : withSt(`${f0(w.thickness.value)} mm`, w.thickness.status)],
+            ['높이', w.kind === 'virtual' ? null : withSt(`${f0(w.height.value)} mm`, w.height.status)],
+            ['문·창문', `${openingsOnWall(p, w.id).length}개`],
+          ]),
+          actions(),
+        );
+        return;
+      }
+      case 'opening': {
+        const o = p.openings.find((x) => x.id === sel.id);
+        if (!o) break;
+        this.title.textContent = o.name ?? OPENING_TYPE_LABEL[o.type];
+        put(
+          this.body,
+          info([
+            ['종류', OPENING_TYPE_LABEL[o.type]],
+            ['너비', withSt(`${f0(o.width.value)} mm`, o.width.status)],
+            ['높이', withSt(`${f0(o.height.value)} mm`, o.height.status)],
+            ['바닥~하단', o.type === 'window' ? withSt(`${f0(o.sill.value)} mm`, o.sill.status) : null],
+            ['열림 공간', o.type === 'door' ? `반지름 ${f0(o.width.value)} mm (약 ${doorClearanceArea(o).toFixed(2)}㎡)` : null],
+          ]),
+          actions(),
+        );
+        return;
+      }
+      case 'fixture': {
+        const fx = p.fixtures.find((x) => x.id === sel.id);
+        if (!fx) break;
+        this.title.textContent = fx.name;
+        put(
+          this.body,
+          info([
+            ['종류', FIXTURE_TYPE_LABEL[fx.type]],
+            ['크기', withSt(`${f0(fx.w)} × ${f0(fx.d)} × ${f0(fx.h)} mm`, fx.status)],
+            ['설치 높이', fx.z ? `${f0(fx.z)} mm` : null],
+            ['메모', fx.memo],
+          ]),
+          actions(),
+        );
+        return;
+      }
+      case 'vertex':
+        break;
+    }
+    this.title.textContent = '선택';
+    this.body.append(actions());
   }
 
   private commit(label: string, fn: (p: Project) => void): void {
@@ -262,7 +416,7 @@ export class Inspector {
             )
           : null,
       ),
-      section(
+      fold(
         '충돌 검사 예외 (결합 가구)',
         others.length
           ? h(
@@ -283,7 +437,7 @@ export class Inspector {
           : h('p', { class: 'muted' }, '다른 가구 없음'),
         checkbox(f.clearanceCheck, (v) => upd('동선 검사', (x) => (x.clearanceCheck = v)), '동선 여유 검사 대상'),
       ),
-      section(
+      fold(
         '제품 정보',
         row('이름', textInput(f.name, (v) => upd('가구 이름', (x) => (x.name = v || '가구')))),
         row('색상', colorInput(f.color, (v) => upd('가구 색상', (x) => (x.color = v)))),
@@ -347,7 +501,7 @@ export class Inspector {
         measuredRow('높이', w.height, (v) => upd('벽 높이', (x) => (x.height.value = v)), (s) => upd('실측 상태', (x) => (x.height.status = s))),
         row('메모', textArea(w.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
       ),
-      section(
+      fold(
         '끝점 좌표 (공유 꼭짓점)',
         this.vertexRow('시작', va),
         this.vertexRow('끝', vb),
@@ -371,7 +525,7 @@ export class Inspector {
           ),
         ),
       ),
-      section(
+      fold(
         '구조 편집',
         h(
           'div',
@@ -498,15 +652,15 @@ export class Inspector {
           : null,
         r.trayCeiling.enabled ? row('가장자리 폭', numInput(r.trayCeiling.inset, (v) => upd('우물천장 폭', (x) => (x.trayCeiling.inset = v)), { unit: 'mm', min: 0 })) : null,
       ),
-      section(
-        `꼭짓점 (${r.vertexIds.length})`,
+      fold(
+        `꼭짓점 좌표 (${r.vertexIds.length})`,
         ...r.vertexIds.map((id, i) => {
           const v = p.vertices.find((x) => x.id === id);
           return v ? this.vertexRow(`#${i + 1}`, v) : null;
         }).filter((x): x is HTMLElement => !!x),
         h('p', { class: 'muted small' }, '꼭짓점은 인접한 방·벽과 공유됩니다. 구조 편집을 켜면 평면도에서 끌어서 이동할 수 있습니다.'),
       ),
-      section('메모', textArea(r.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
+      fold('메모', textArea(r.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
     );
   }
 
@@ -554,7 +708,7 @@ export class Inspector {
             h('p', { class: 'muted' }, `열리는 데 필요한 공간: 반지름 ${f0(o.width.value)}mm 사분원 (약 ${doorClearanceArea(o).toFixed(2)}㎡)`),
           )
         : null,
-      section('메모', textArea(o.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
+      fold('메모', textArea(o.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
       h('div', { class: 'btn-row' }, button('삭제', () => {
         this.commit('개구부 삭제', (pp) => (pp.openings = pp.openings.filter((x) => x.id !== o.id)));
         store.select(null);
@@ -589,7 +743,7 @@ export class Inspector {
         row('높이', numInput(fx.h, (v) => upd('높이', (x) => (x.h = v)), { unit: 'mm', min: 1 })),
         row('회전', numInput(fx.rotation, (v) => upd('회전', (x) => (x.rotation = v)), { unit: '°' })),
       ),
-      section('메모', textArea(fx.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
+      fold('메모', textArea(fx.memo ?? '', (v) => upd('메모', (x) => (x.memo = v || undefined)))),
       h('div', { class: 'btn-row' }, button('삭제', () => {
         this.commit('설비 삭제', (pp) => (pp.fixtures = pp.fixtures.filter((x) => x.id !== fx.id)));
         store.select(null);

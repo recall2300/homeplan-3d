@@ -17,7 +17,7 @@ import { activeFurniture, type MeasureStatus } from '../core/project';
 import type { Store } from '../core/store';
 import { fixtureCorners, furnitureCorners } from '../models/furniture';
 import { doorSwing, openingGeom } from '../models/opening';
-import { roomAreaM2, roomCentroid, roomPolygon, roomSize } from '../models/room';
+import { roomAreaM2, roomCentroid, roomPolygon, roomSize, roomWallIds } from '../models/room';
 import { wallGeom, wallSolidRanges } from '../models/wall';
 import { clear, s } from '../ui/dom';
 import { nearestDistances, type ValidationResult } from '../validation/placement';
@@ -132,6 +132,18 @@ export class Renderer2D {
   }
 
   /** 전체 평면도 보기 */
+  /** 점이 화면 위쪽 보이는 영역(하단 시트 제외)에 오도록 이동 */
+  ensureVisible(pt: Vec2, bottomInsetPx: number): void {
+    const sx = (pt.x - this.view.ox) * this.view.k;
+    const sy = (pt.y - this.view.oy) * this.view.k;
+    const visibleH = this.height - bottomInsetPx;
+    if (sy > 70 && sy < visibleH - 30 && sx > 20 && sx < this.width - 20) return;
+    this.view.ox = pt.x - this.width / 2 / this.view.k;
+    this.view.oy = pt.y - Math.max(120, visibleH / 2) / this.view.k;
+    this.userMoved = true;
+    this.requestRender(false);
+  }
+
   /** 핀치 등 외부에서 view를 직접 바꿀 때 */
   setView(v: View2D): void {
     this.view = v;
@@ -265,13 +277,19 @@ export class Renderer2D {
       const size = roomSize(p, r);
       const scrW = (size.maxX - size.minX) * this.view.k;
       const scrH = (size.maxY - size.minY) * this.view.k;
-      if (scrW < 34 || scrH < 18) continue;
-      const t = s('text', { x: c.x, y: c.y, class: 'room-label' });
-      t.append(s('tspan', { x: c.x, dy: '-0.4em', class: 'room-name' }, r.name));
-      if (p.settings.showDimensions && scrW > 96 && scrH > 56) {
+      if (scrW < 30 || scrH < 16) continue;
+      // 평소: 이름 + 면적, 선택 시: 내부 치수 추가 (라벨 겹침 방지)
+      const showArea = p.settings.showDimensions && scrW > 70 && scrH > 40;
+      const t = s('text', { x: c.x, y: c.y, class: `room-label${scrW < 80 ? ' small' : ''}` });
+      // 평면도에서는 '(추정)' 표기를 생략 (목록/정보 카드에는 표시)
+      const label = r.name.replace(/\s*\(추정\)\s*/g, '');
+      t.append(s('tspan', { x: c.x, dy: showArea ? (selected ? '-0.9em' : '-0.35em') : '0.35em', class: 'room-name' }, label));
+      if (showArea) {
         t.append(
-          s('tspan', { x: c.x, dy: '1.25em', class: 'room-sub' }, `${area.toFixed(1)}㎡ · ${m2ToPyeong(area).toFixed(1)}평`),
+          s('tspan', { x: c.x, dy: '1.3em', class: 'room-sub' }, `${area.toFixed(1)}㎡ · ${m2ToPyeong(area).toFixed(1)}평`),
         );
+      }
+      if (showArea && selected) {
         t.append(
           s(
             'tspan',
@@ -283,7 +301,10 @@ export class Renderer2D {
       this.gLabels.append(t);
     }
 
-    // 벽
+    // 벽 (치수 라벨은 선택한 벽/방의 벽만, 또는 '모든 벽 치수' 설정 시)
+    const selRoom = sel?.kind === 'room' ? p.rooms.find((x) => x.id === sel.id) : undefined;
+    const labelWalls = selRoom ? roomWallIds(p, selRoom) : new Set<string>();
+    if (sel?.kind === 'wall') labelWalls.add(sel.id);
     for (const w of p.walls) {
       const g = wallGeom(p, w, vmap);
       const selected = sel?.kind === 'wall' && sel.id === w.id;
@@ -318,7 +339,7 @@ export class Renderer2D {
           }),
         );
       }
-      if (p.settings.showDimensions && g.length * this.view.k > 56) {
+      if (p.settings.showDimensions && (p.settings.showAllWallDims || labelWalls.has(w.id)) && g.length * this.view.k > 40) {
         this.wallLabel(g.a, g.b, g.normal, t, g.length, w.length.status, w.id);
       }
     }
@@ -411,12 +432,11 @@ export class Renderer2D {
         );
         this.gFurniture.append(grp);
         // 라벨은 회전하지 않음
-        const minSide = Math.min(f.w, f.d) * this.view.k;
         const maxSide = Math.max(f.w, f.d) * this.view.k;
         if (maxSide < 44 && !selected) continue;
         const lbl = s('text', { x: f.x, y: f.y, class: 'furn-label' });
-        lbl.append(s('tspan', { x: f.x, dy: '-0.2em' }, f.name));
-        if (p.settings.showDimensions && (minSide > 26 || selected)) {
+        lbl.append(s('tspan', { x: f.x, dy: selected && p.settings.showDimensions ? '-0.2em' : '0.35em' }, f.name));
+        if (p.settings.showDimensions && selected) {
           lbl.append(s('tspan', { x: f.x, dy: '1.2em', class: 'furn-dim' }, `${fmt(f.w)}×${fmt(f.d)}×${fmt(f.h)}`));
         }
         this.gLabels.append(lbl);

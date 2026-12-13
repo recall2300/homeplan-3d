@@ -32,7 +32,7 @@ export class Store {
   selection: Selection | null = null;
   ui: UIState = {
     view: '2d',
-    mode: 'edit',
+    mode: 'view', // 처음에는 보기 모드 (실수로 가구가 움직이지 않도록)
     tool: 'select',
     focusRoomId: null,
     structureEdit: false,

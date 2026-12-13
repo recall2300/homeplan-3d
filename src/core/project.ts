@@ -212,6 +212,8 @@ export interface Settings {
   snapStep: number; // 스냅 간격 mm
   snapWall: boolean;
   showDimensions: boolean;
+  /** 모든 벽 길이 표시 (false면 선택한 벽/방의 벽만) */
+  showAllWallDims: boolean;
   showFurniture: boolean;
   showCeiling: boolean;
   showWalls: boolean;
@@ -255,6 +257,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snapStep: 50,
   snapWall: true,
   showDimensions: true,
+  showAllWallDims: false,
   showFurniture: true,
   showCeiling: false,
   showWalls: true,
