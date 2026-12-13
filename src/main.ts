@@ -1,6 +1,6 @@
 import './styles/main.css';
 import { cloneProject, type Project } from './core/project';
-import { fixDressroomFromPhotos } from './core/fixes';
+import { applyPhotoFixes } from './core/fixes';
 import { planReconcile } from './core/measure-solver';
 import { browserKV, decideShared, fetchSharedProject, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
@@ -45,10 +45,10 @@ async function boot(): Promise<void> {
   const app = new App(mount, adapter, persistent, project);
   (window as unknown as { homeplan: App }).homeplan = app;
   // 실제 집 사진으로 확인한 구조 보정 (해당될 때만 1회, 되돌리기 가능)
-  const fixPreview = fixDressroomFromPhotos(cloneProject(app.store.project));
+  const fixPreview = applyPhotoFixes(cloneProject(app.store.project));
   if (fixPreview.length) {
     app.store.commit('사진 기준 구조 보정', (p) => {
-      fixDressroomFromPhotos(p);
+      applyPhotoFixes(p);
     });
     toast(`사진 기준으로 구조를 고쳤습니다: ${fixPreview.join(', ')} (되돌리기 Ctrl+Z)`, 7000);
   }

@@ -54,18 +54,20 @@ const virtual: [P, P][] = [
 ];
 
 // ── 방 ──
-interface RoomDef { id: string; name: string; type: string; poly: P[] }
+interface RoomDef { id: string; name: string; type: string; poly: P[]; tray?: boolean; memo?: string }
 const rect = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const roomsDef: RoomDef[] = [
   { id: 'room_kitchen', name: '주방/식당', type: 'kitchen', poly: rect(4100, 0, 8200, 4150) },
   {
     id: 'room_living', name: '거실', type: 'living',
     poly: [[4100, 4150], [8200, 4150], [8200, 4350], [8350, 4350], [8350, 9000], [4100, 9000]],
+    // 사진 확인(2026-12): 우물천장, 서쪽 벽 타일 아트월, 창 밖은 난간(확장형)
+    tray: true, memo: '사진 확인: 우물천장 있음(높이 미측정), 서쪽(안방 쪽) 벽은 타일 아트월, 거실 창 밖은 난간.',
   },
   { id: 'room_hall', name: '복도', type: 'hallway', poly: rect(8350, 4350, 12750, 5750) },
   { id: 'room_entrance', name: '현관', type: 'entrance', poly: rect(10450, 750, 11950, 4350) },
   { id: 'room_bath', name: '공용 욕실', type: 'bathroom', poly: rect(8200, 1950, 10000, 4350) },
-  { id: 'room_utility2', name: '다용도실 (추정)', type: 'utility', poly: rect(8200, 750, 10450, 1950) },
+  { id: 'room_utility2', name: '다용도실', type: 'utility', poly: rect(8200, 750, 10450, 1950), memo: '사진 확인: 접이식 유리문, 타일 바닥(주방보다 낮음), 세탁기 자리·수전·가스 계량기.' },
   { id: 'room_master', name: '안방', type: 'bedroom', poly: rect(0, 4350, 4100, 7750) },
   { id: 'room_dress', name: '드레스룸', type: 'dressroom', poly: rect(0, 750, 1700, 4350) },
   { id: 'room_master_bath', name: '안방 욕실', type: 'bathroom', poly: rect(1700, 1950, 3500, 4350) },
@@ -90,7 +92,8 @@ const openingsDef: OpeningDef[] = [
   { name: '대피공간 문', type: 'door', from: [1700, 1850], to: [1700, 1250], toward: [2100, 1550] },
   { name: '발코니 미닫이문', type: 'sliding', from: [1500, 7750], to: [3800, 7750] },
   { name: '실외기실 문', type: 'door', from: [1250, 7900], to: [1250, 8600], toward: [1700, 8250] },
-  { name: '다용도실 문', type: 'door', from: [8200, 1850], to: [8200, 1250], toward: [8600, 1550] },
+  // 사진 확인: 다용도실은 싱크대 끝 바로 옆 접이식 유리문 (모델에선 미닫이로 표시)
+  { name: '다용도실 접이문', type: 'sliding', from: [8200, 850], to: [8200, 1750] },
   { name: '공용 욕실 문', type: 'door', from: [8400, 4350], to: [9100, 4350], toward: [8750, 3900] },
   { name: '작은방1 문', type: 'door', from: [8450, 5750], to: [9350, 5750], toward: [8900, 6200] },
   { name: '작은방2 문', type: 'door', from: [11400, 5750], to: [12300, 5750], toward: [11850, 6200] },
@@ -116,9 +119,10 @@ const fixturesDef: FixtureDef[] = [
   { name: '안방 욕실 샤프트', type: 'pipe', r: [3000, 2000, 3450, 2850], h: 2300, color: '#a7a7a7' },
   { name: '공용 욕실 샤프트', type: 'pipe', r: [10050, 2000, 10400, 2850], h: 2300, color: '#a7a7a7' },
   { name: '주방 샤프트', type: 'pipe', r: [4150, 100, 4850, 750], h: 2300, color: '#a7a7a7' },
-  { name: '주방 싱크대', type: 'counter', r: [4850, 100, 8150, 700], h: 850, color: '#e8e2d6' },
-  { name: '아일랜드/식탁 (평면도 표기)', type: 'counter', r: [5500, 1950, 6100, 2900], h: 900, color: '#e8e2d6' },
-  { name: '주방 붙박이장', type: 'closet', r: [7650, 2000, 8150, 4100], h: 2300, color: '#e8e2d6' },
+  // 주방 사진(2026-12): 싱크대는 후드(쿡탑) 자리부터 시작, 왼쪽은 빈 벽
+  { name: '주방 싱크대', type: 'counter', r: [5200, 100, 8150, 700], h: 850, color: '#eeebe3' },
+  { name: '아일랜드 (전기레인지)', type: 'counter', r: [5550, 1700, 6250, 2950], h: 900, color: '#efe9d8' },
+  { name: '주방 장식장 (유리)', type: 'closet', r: [7400, 3700, 8150, 4100], h: 2300, color: '#eeebe3' },
   { name: '신발장', type: 'closet', r: [10500, 850, 11900, 1250], h: 2300, color: '#d8cdb9' },
   { name: '작은방2 붙박이장', type: 'closet', r: [12800, 5800, 14250, 6450], h: 2300, color: '#d8cdb9' },
   // 사진으로 확인한 스위치 (위치는 사진 기준 추정) — core/fixes.ts PHOTO_SWITCHES와 같은 값
@@ -130,6 +134,33 @@ const fixturesDef: FixtureDef[] = [
   { name: '안방 콘센트 (북쪽 벽)', type: 'outlet', r: [2120, 4400, 2280, 4420], z: 220, h: 80, color: '#e9e9e6' },
   { name: '안방 욕실 스위치 (환기·조명)', type: 'switch', r: [1630, 3250, 1650, 3410], z: 1050, h: 120, color: '#a9a9a9' },
   { name: '대피공간 조명 스위치', type: 'switch', r: [1630, 1950, 1650, 2030], z: 1050, h: 80, color: '#a9a9a9' },
+  // ── 주방·거실·다용도실 사진(2026-12) — core/fixes.ts PHOTO_LDK와 같은 값 ──
+  // 주방: 서쪽 벽 키큰장(전자레인지 칸), 상부장, 동쪽 냉장고장(빈 칸 2개) + 거실 쪽 유리 장식장
+  { name: '주방 키큰장 (전자레인지 칸)', type: 'closet', r: [4150, 800, 4750, 3950], h: 2300, color: '#eeebe3' },
+  { name: '주방 상부장 (후드 위)', type: 'closet', r: [5200, 100, 5750, 450], z: 1900, h: 400, color: '#eeebe3' },
+  { name: '주방 상부장 (창 오른쪽)', type: 'closet', r: [6950, 100, 7950, 450], z: 1450, h: 850, color: '#eeebe3' },
+  { name: '냉장고장 상부장', type: 'closet', r: [7400, 1950, 8150, 3700], z: 1950, h: 350, color: '#eeebe3' },
+  { name: '냉장고장 옆판', type: 'closet', r: [7400, 1950, 8150, 2000], h: 1950, color: '#eeebe3' },
+  { name: '냉장고장 칸막이', type: 'closet', r: [7400, 2800, 8150, 2850], h: 1950, color: '#eeebe3' },
+  { name: '주방 콘센트 (창 아래)', type: 'outlet', r: [6110, 100, 6190, 120], z: 1000, h: 80, color: '#e9e9e6' },
+  { name: '주방 콘센트 (상부장 아래)', type: 'outlet', r: [7620, 100, 7780, 120], z: 1050, h: 80, color: '#e9e9e6' },
+  { name: '냉장고장 콘센트', type: 'outlet', r: [8130, 2560, 8150, 2640], z: 400, h: 80, color: '#e9e9e6' },
+  // 거실: 동쪽 벽(작은방1 쪽) 월패드·스위치·콘센트·TV/랜 단자, 서쪽 아트월 콘센트, 안방 문 옆 스위치·온도조절기
+  { name: '거실 월패드 (인터폰)', type: 'other', r: [8280, 6000, 8300, 6250], z: 1400, h: 220, color: '#cfcfcf' },
+  { name: '거실 스위치 (월패드 아래)', type: 'switch', r: [8280, 6065, 8300, 6185], z: 1150, h: 90, color: '#c9c9c9' },
+  { name: '거실 콘센트 (월패드 쪽)', type: 'outlet', r: [8280, 5960, 8300, 6040], z: 250, h: 80, color: '#e9e9e6' },
+  { name: '거실 TV·랜 단자', type: 'lan', r: [8280, 6740, 8300, 6820], z: 250, h: 120, color: '#e9e9e6' },
+  { name: '거실 콘센트 (TV 단자 옆)', type: 'outlet', r: [8280, 6830, 8300, 6910], z: 250, h: 120, color: '#e9e9e6' },
+  { name: '거실 콘센트 (창 쪽)', type: 'outlet', r: [8280, 8560, 8300, 8640], z: 300, h: 80, color: '#e9e9e6' },
+  { name: '거실 콘센트 (아트월)', type: 'outlet', r: [4150, 7020, 4170, 7180], z: 300, h: 80, color: '#e9e9e6' },
+  { name: '거실 스위치 (안방 문 옆)', type: 'switch', r: [4150, 4250, 4170, 4370], z: 1150, h: 90, color: '#c9c9c9' },
+  { name: '거실 온도조절기', type: 'other', r: [4150, 4130, 4170, 4210], z: 1150, h: 90, color: '#9a9a9a' },
+  { name: '거실 콘센트 (안방 문 옆)', type: 'outlet', r: [4150, 4270, 4170, 4350], z: 300, h: 80, color: '#e9e9e6' },
+  { name: '복도 스위치 (욕실 문 옆)', type: 'switch', r: [9160, 4400, 9320, 4420], z: 1150, h: 90, color: '#c9c9c9' },
+  // 다용도실: 북쪽 벽 가스 계량기, 남쪽 벽 세탁기 수전(위·아래)
+  { name: '가스 계량기', type: 'other', r: [10100, 850, 10300, 1000], z: 1450, h: 350, color: '#e8e4d8' },
+  { name: '세탁기 수전 (냉·온)', type: 'other', r: [9650, 1820, 9850, 1900], z: 950, h: 150, color: '#b8b8b8' },
+  { name: '다용도실 하부 수전', type: 'other', r: [9700, 1820, 9900, 1900], z: 200, h: 150, color: '#b8b8b8' },
 ];
 
 // ───────────────────── 빌드 ─────────────────────
@@ -203,10 +234,11 @@ const rooms = roomsDef.map((r) => {
   return {
     id: r.id, name: r.name, type: r.type, vertexIds: ids,
     ceilingHeight: M(H),
-    trayCeiling: { enabled: false, height: M(2400, 'unmeasured'), inset: 400 },
+    trayCeiling: { enabled: !!r.tray, height: M(2400, 'unmeasured'), inset: r.tray ? 500 : 400 },
     innerWidth: M(0, 'unmeasured'),
     innerDepth: M(0, 'unmeasured'),
     measuredArea: M(0, 'unmeasured'),
+    ...(r.memo ? { memo: r.memo } : {}),
   };
 });
 

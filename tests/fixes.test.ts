@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixDressroomFromPhotos } from '../src/core/fixes';
+import { applyPhotoFixes, fixDressroomFromPhotos, fixLivingKitchenFromPhotos } from '../src/core/fixes';
 import { applySolve, solveMeasurements } from '../src/core/measure-solver';
 import { loadDefault } from './helpers';
 
@@ -40,7 +40,7 @@ describe('사진 기준 구조 보정', () => {
       expect(pick(p.openings.find((o) => o.id === id)!), id).toEqual(pick(d.openings.find((o) => o.id === id)!));
     }
     expect(p.rooms.find((r) => r.id === 'room_storage1')!.name).toBe('대피공간');
-    const sw = (q: typeof p) => q.fixtures.filter((f) => ['switch', 'outlet', 'aircon'].includes(f.type)).map((f) => [f.name, f.x, f.y, f.z, f.w, f.d, f.h]).sort();
+    const sw = (q: typeof p) => q.fixtures.filter((f) => ['switch', 'outlet', 'aircon'].includes(f.type) && /^(안방|대피공간)/.test(f.name)).map((f) => [f.name, f.x, f.y, f.z, f.w, f.d, f.h]).sort();
     expect(sw(p)).toEqual(sw(d));
     expect(fixDressroomFromPhotos(p)).toEqual([]); // 두 번째는 변경 없음
   });
@@ -68,5 +68,76 @@ describe('안방 사진 설비', () => {
     expect(p.fixtures.filter((f) => f.name === '안방 스위치 (2개)').length).toBe(1);
     expect(p.fixtures.filter((f) => f.type === 'outlet' && f.name.startsWith('안방')).length).toBe(3);
     expect(fixDressroomFromPhotos(p)).toEqual([]);
+  });
+});
+
+/** 주방·거실·다용도실 사진 확인 전(이전 기본 도면) 상태 */
+const LDK_NEW = /^(주방 (키큰장|상부장|콘센트)|냉장고장|거실 |복도 스위치|가스 계량기|세탁기 수전|다용도실 하부)/;
+function oldLdk() {
+  const p = loadDefault();
+  p.fixtures = p.fixtures.filter((f) => !LDK_NEW.test(f.name));
+  const set = (name: string, nn: string, r: number[]) => {
+    const f = p.fixtures.find((x) => x.name === name)!;
+    Object.assign(f, { name: nn, x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, w: r[2] - r[0], d: r[3] - r[1], color: '#e8e2d6' });
+  };
+  set('주방 장식장 (유리)', '주방 붙박이장', [7650, 2000, 8150, 4100]);
+  set('주방 싱크대', '주방 싱크대', [4850, 100, 8150, 700]);
+  set('아일랜드 (전기레인지)', '아일랜드/식탁 (평면도 표기)', [5500, 1950, 6100, 2900]);
+  const d = p.openings.find((o) => o.name === '다용도실 접이문')!;
+  Object.assign(d, { type: 'door', name: '다용도실 문', offset: { value: 100, status: 'estimated' }, width: { value: 600, status: 'estimated' }, hinge: 'end', side: 1 });
+  const ut = p.rooms.find((r) => r.id === 'room_utility2')!;
+  ut.name = '다용도실 (추정)';
+  delete ut.memo;
+  const lv = p.rooms.find((r) => r.id === 'room_living')!;
+  lv.trayCeiling = { enabled: false, height: { value: 2400, status: 'unmeasured' }, inset: 400 };
+  delete lv.memo;
+  return p;
+}
+
+const fx = (q: ReturnType<typeof loadDefault>) =>
+  q.fixtures.map((f) => [f.name, f.type, f.x, f.y, f.z, f.w, f.d, f.h, f.color].join('|')).sort();
+
+describe('주방·거실·다용도실 사진 보정', () => {
+  it('새 기본 도면에는 아무것도 바꾸지 않음', () => {
+    expect(applyPhotoFixes(loadDefault())).toEqual([]);
+  });
+
+  it('이전 도면을 보정하면 새 기본 도면과 같아짐 (두 번째는 변경 없음)', () => {
+    const p = oldLdk();
+    const before = structuredClone(p.vertices);
+    expect(fixLivingKitchenFromPhotos(p).length).toBeGreaterThan(0);
+    const d = loadDefault();
+    expect(fx(p)).toEqual(fx(d));
+    const pick = (q: typeof p) => {
+      const o = q.openings.find((x) => x.name === '다용도실 접이문')!;
+      return [o.wallId, o.type, o.offset.value, o.width.value, o.hinge, o.side];
+    };
+    expect(pick(p)).toEqual(pick(d));
+    for (const id of ['room_utility2', 'room_living']) {
+      const a = p.rooms.find((r) => r.id === id)!;
+      const b = d.rooms.find((r) => r.id === id)!;
+      expect([a.name, a.memo, a.trayCeiling.enabled, a.trayCeiling.inset]).toEqual([b.name, b.memo, b.trayCeiling.enabled, b.trayCeiling.inset]);
+    }
+    expect(p.vertices).toEqual(before);
+    expect(fixLivingKitchenFromPhotos(p)).toEqual([]);
+  });
+
+  it('사용자가 끈 우물천장·지운 설비를 다시 만들지 않음', () => {
+    const p = loadDefault();
+    p.rooms.find((r) => r.id === 'room_living')!.trayCeiling.enabled = false;
+    p.fixtures = p.fixtures.filter((f) => f.name !== '거실 콘센트 (창 쪽)');
+    expect(fixLivingKitchenFromPhotos(p)).toEqual([]);
+  });
+
+  it('실측으로 주방 폭이 바뀌어도 동쪽 냉장고장은 동쪽 벽에 붙음', () => {
+    const p = oldLdk();
+    const r = solveMeasurements(p, { kind: 'roomW', id: 'room_kitchen', value: 4300 });
+    applySolve(p, r, { kind: 'roomW', id: 'room_kitchen', value: 4300 }, 'measured');
+    fixLivingKitchenFromPhotos(p);
+    const kb = p.rooms.find((x) => x.id === 'room_kitchen')!;
+    const xs = kb.vertexIds.map((id) => p.vertices.find((v) => v.id === id)!.x);
+    const maxX = Math.max(...xs);
+    const cab = p.fixtures.find((f) => f.name === '주방 장식장 (유리)')!;
+    expect(cab.x + cab.w / 2).toBeCloseTo(maxX - 50, 0);
   });
 });
