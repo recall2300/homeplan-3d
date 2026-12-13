@@ -8,6 +8,7 @@
 2. **단위는 mm.** 3D에서만 ×0.001(m)로 변환 (`renderer3d.ts`의 `MM`).
 3. **원본 데이터(`Project`)와 렌더링 분리.** 렌더러는 `Project`를 읽기만 하고 Three 객체/SVG 노드를 저장하지 않는다. 2D/3D는 같은 데이터를 사용한다.
 4. **충돌/불일치 시 데이터를 자동 수정하지 않는다.** 경고(`Issue`, `PlacementIssue`)만 반환. 가구를 강제로 밀지 않는다.
+   - 예외(사용자 결정): 사용자가 치수를 **입력할 때** `core/measure-solver.ts`가 모든 `measured` 치수를 만족하도록 형상을 바로 조정한다(추정 구간이 흡수). 실측끼리 모순되면 입력값 우선 + 모순 보고, 기록값은 수정하지 않는다. 앱 시작/불러오기 시 자동 실행하지 않는다.
 5. **공유 꼭짓점.** 벽(`a`,`b`)과 방(`vertexIds`)은 꼭짓점 id를 참조한다. 좌표를 복사하지 말 것. 벽을 분할하면 방 폴리곤에도 꼭짓점을 삽입한다(`splitWall`).
 6. **모든 변경은 `store.commit(label, fn)`** (드래그는 `begin`→`live`→`end`). 그래야 undo/redo·자동 저장·재렌더가 일관된다.
 7. **UI 문자열은 한국어.** 작동하지 않는 기능을 버튼만 만들어 두지 않는다.
@@ -57,7 +58,8 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 모바일: 선택 시 하단 시트에 가려지지 않게 `revealSelection()`으로 화면 이동.
 
 ## 주요 알고리즘
-- 벽 길이 변경: `planWallLength` → `VertexMoves` → `analyzeMoves`(복제본에 적용해 영향/충돌 계산) → 사용자 확인 → `applyVertexMoves`. `stretch`는 기준선 너머 모든 꼭짓점 평행 이동(직교 유지), `vertex`는 끝점만.
+- 실측 자동 반영: `solveMeasurements`(x·y 기준선별 가중 최소 변경, 조건은 우선순위 순 가우스 소거로 독립/모순 판정) → `applySolve`(꼭짓점·설비·개구부 이동, 기록값 동기화). 직교 벽/방 치수에 사용.
+- 기울어진 벽 길이 변경: `planWallLength` → `VertexMoves` → `analyzeMoves`(복제본에 적용해 영향/충돌 계산) → 사용자 확인 → `applyVertexMoves`. `stretch`는 기준선 너머 모든 꼭짓점 평행 이동(직교 유지), `vertex`는 끝점만.
 - 3D 벽: `wallPieces3D`가 개구부 기준으로 상자 조각(문 상부, 창 하부/상부) 생성. 끝 조각은 두께/2 연장.
 - 충돌: OBB 꼭짓점(`rectCorners`) + SAT(`convexOverlapDepth`), 1mm 이하 겹침은 접촉. 높이 구간(`rangesOverlap`) 겹칠 때만. 벽은 문/개구부 구간을 뺀 조각(`wallCollisionPolygons`). 문 열림은 부채꼴 볼록 다각형.
 - 스냅: `editors/snap.ts` (격자, 벽면, 꼭짓점 정렬).

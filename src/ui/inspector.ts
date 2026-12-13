@@ -20,7 +20,7 @@ import {
 import type { Store } from '../core/store';
 import { duplicateFurniture, isIgnoredPair, stackOn } from '../models/furniture';
 import { createOpening, doorClearanceArea } from '../models/opening';
-import { planRoomResize, roomAreaM2, roomAt, roomSize } from '../models/room';
+import { roomAreaM2, roomAt, roomSize } from '../models/room';
 import {
   applyVertexMoves,
   deleteWall,
@@ -34,7 +34,8 @@ import {
 } from '../models/wall';
 import { m2ToPyeong } from '../core/geometry';
 import type { ValidationResult } from '../validation/placement';
-import { confirmDialog, impactDialog } from './dialogs';
+import { alertDialog, confirmDialog, impactDialog, toast } from './dialogs';
+import { applySolve, type SizeTarget, solveMeasurements } from '../core/measure-solver';
 import { clear, h, icon, put } from './dom';
 import {
   button,
@@ -87,8 +88,6 @@ export class Inspector {
   // 벽 길이 편집 옵션 (선택 간 유지)
   private stretchMode: StretchMode = 'stretch';
   private anchor: 'a' | 'b' = 'a';
-  private roomAnchorX: 'min' | 'max' = 'min';
-  private roomAnchorY: 'min' | 'max' = 'min';
 
   constructor(private readonly ctx: InspectorCtx) {
     this.title = h('div', { class: 'insp-title' });
@@ -472,27 +471,37 @@ export class Inspector {
       });
 
     const lengthInput = numInput(g.length, (v) => this.applyWallLength(w, v), { unit: 'mm', min: 10 });
+    const ortho = Math.abs(g.a.x - g.b.x) <= 1 || Math.abs(g.a.y - g.b.y) <= 1;
     const ops = openingsOnWall(p, w.id);
     this.body.append(
       section(
         '벽 길이 (중심선)',
-        row('길이', lengthInput, statusSelect(w.length.status, (s) => upd('실측 상태', (x) => {
-          x.length.status = s;
-          x.length.value = Math.round(wallGeom(store.project, x).length);
-        }))),
-        row(
+        row('길이', lengthInput, statusSelect(w.length.status, (s) => {
+          if (s === 'measured' && ortho) {
+            this.autoMeasure('실측 상태', { kind: 'wall', id: w.id, value: Math.round(wallGeom(store.project, w).length) }, s);
+            return;
+          }
+          upd('실측 상태', (x) => {
+            x.length.status = s;
+            x.length.value = Math.round(wallGeom(store.project, x).length);
+          });
+        })),
+        ortho
+          ? h('p', { class: 'muted small' }, '길이를 입력하면 바로 도면에 반영됩니다. 다른 ‘실측 완료’ 치수는 그대로 지키고, 차이는 추정 구간이 흡수합니다. 되돌리기: Ctrl+Z / ↶')
+          : null,
+        ortho ? null : row(
           '변경 방식',
           select<StretchMode>(this.stretchMode, { stretch: '구조 늘이기(직교 유지)', vertex: '끝점만 이동' }, (v) => {
             this.stretchMode = v;
           }),
         ),
-        row(
+        ortho ? null : row(
           '고정할 끝',
           select<'a' | 'b'>(this.anchor, { a: `시작점 고정 (${f0(va.x)}, ${f0(va.y)})`, b: `끝점 고정 (${f0(vb.x)}, ${f0(vb.y)})` }, (v) => {
             this.anchor = v;
           }),
         ),
-        h('p', { class: 'muted small' }, '길이를 입력하면 적용 전에 연결된 벽과 방에 미치는 영향을 보여줍니다. 실측 완료 값과 충돌하면 경고합니다.'),
+        ortho ? null : h('p', { class: 'muted small' }, '기울어진 벽은 길이를 입력하면 적용 전에 연결된 벽과 방에 미치는 영향을 보여줍니다.'),
       ),
       section(
         '벽 속성',
@@ -552,9 +561,47 @@ export class Inspector {
     );
   }
 
+  /**
+   * 실측값 자동 반영: 입력값과 모든 '실측 완료' 치수를 만족하도록 구조를 바로 조정.
+   * 실측끼리 모순되면 입력값을 우선하고 어긋난 항목을 알려 준다 (기록값은 바꾸지 않음).
+   */
+  private autoMeasure(label: string, target: SizeTarget, status?: MeasureStatus): void {
+    const store = this.ctx.store;
+    const p = store.project;
+    const nameOf = (t: SizeTarget) => {
+      if (t.kind === 'wall') {
+        const ww = p.walls.find((x) => x.id === t.id);
+        return ww ? `${wallDisplayName(p, ww)} 벽 길이` : t.id;
+      }
+      return `${p.rooms.find((x) => x.id === t.id)?.name ?? t.id} ${t.kind === 'roomW' ? '가로' : '세로'}`;
+    };
+    const r = solveMeasurements(p, target, nameOf);
+    if (!r.ok) {
+      alertDialog('실측값을 반영할 수 없습니다', r.error ?? '');
+      this.render();
+      return;
+    }
+    const impact = analyzeMoves(p, r.moves);
+    store.commit(label, (pp) => applySolve(pp, r, target, status));
+    if (r.moves.size) toast(`실측 반영: 벽 ${impact.walls.length}개 · 방 ${impact.rooms.length}개 조정 (되돌리기 Ctrl+Z)`, 4000);
+    if (r.conflicts.length) {
+      alertDialog(
+        '실측값끼리 맞지 않습니다',
+        `방금 입력한 값을 우선 반영했습니다. 아래 실측값은 다른 실측값과 함께 맞출 수 없어 도면과 차이가 남습니다 (기록값은 그대로 둠).\n\n` +
+          r.conflicts.map((c) => `· ${c.label}: 실측 ${Math.round(c.target).toLocaleString()}mm ↔ 계산 ${Math.round(c.actual).toLocaleString()}mm (차이 ${Math.round(c.target - c.actual).toLocaleString()}mm)`).join('\n') +
+          `\n\n줄자로 다시 확인하거나, 틀린 값의 상태를 ‘추정값’으로 바꿔 주세요.`,
+      );
+    }
+  }
+
   private async applyWallLength(w: Wall, newLength: number): Promise<void> {
     const store = this.ctx.store;
     const p = store.project;
+    const g = wallGeom(p, w);
+    if (Math.abs(g.a.x - g.b.x) <= 1 || Math.abs(g.a.y - g.b.y) <= 1) {
+      this.autoMeasure('벽 길이 변경', { kind: 'wall', id: w.id, value: Math.round(newLength) });
+      return;
+    }
     const moves = planWallLength(p, w.id, newLength, this.anchor, this.stretchMode);
     await this.applyMovesWithPreview('벽 길이 변경', moves, this.stretchMode === 'stretch', (pp) => {
       const t = pp.walls.find((x) => x.id === w.id);
@@ -603,12 +650,18 @@ export class Inspector {
         const t = pp.rooms.find((x) => x.id === r.id);
         if (t) fn(t);
       });
-    const resize = async (axis: 'x' | 'y', v: number) => {
-      const moves = planRoomResize(store.project, r.id, axis, v, axis === 'x' ? this.roomAnchorX : this.roomAnchorY);
-      await this.applyMovesWithPreview(axis === 'x' ? '방 가로 변경' : '방 세로 변경', moves, true, (pp) => {
-        const t = pp.rooms.find((x) => x.id === r.id)!;
-        const m = axis === 'x' ? t.innerWidth : t.innerDepth;
-        m.value = Math.round(v);
+    const resize = (axis: 'x' | 'y', v: number) =>
+      this.autoMeasure(axis === 'x' ? '방 가로 변경' : '방 세로 변경', { kind: axis === 'x' ? 'roomW' : 'roomD', id: r.id, value: Math.round(v) });
+    const dimStatus = (axis: 'x' | 'y') => (s: MeasureStatus) => {
+      const cur = roomSize(store.project, r);
+      if (s === 'measured') {
+        this.autoMeasure('실측 상태', { kind: axis === 'x' ? 'roomW' : 'roomD', id: r.id, value: Math.round(axis === 'x' ? cur.innerWidth : cur.innerDepth) }, s);
+        return;
+      }
+      upd('실측 상태', (x) => {
+        const m = axis === 'x' ? x.innerWidth : x.innerDepth;
+        m.status = s;
+        m.value = Math.round(axis === 'x' ? cur.innerWidth : cur.innerDepth);
       });
     };
     this.body.append(
@@ -630,21 +683,14 @@ export class Inspector {
         row(
           '가로',
           numInput(size.innerWidth, (v) => resize('x', v), { unit: 'mm', min: 100 }),
-          statusSelect(r.innerWidth.status, (s) => upd('실측 상태', (x) => {
-            x.innerWidth.status = s;
-            x.innerWidth.value = Math.round(roomSize(store.project, x).innerWidth);
-          })),
+          statusSelect(r.innerWidth.status, dimStatus('x')),
         ),
-        row('가로 변경 시', select<'min' | 'max'>(this.roomAnchorX, { min: '왼쪽 벽 고정', max: '오른쪽 벽 고정' }, (v) => (this.roomAnchorX = v))),
         row(
           '세로',
           numInput(size.innerDepth, (v) => resize('y', v), { unit: 'mm', min: 100 }),
-          statusSelect(r.innerDepth.status, (s) => upd('실측 상태', (x) => {
-            x.innerDepth.status = s;
-            x.innerDepth.value = Math.round(roomSize(store.project, x).innerDepth);
-          })),
+          statusSelect(r.innerDepth.status, dimStatus('y')),
         ),
-        row('세로 변경 시', select<'min' | 'max'>(this.roomAnchorY, { min: '위쪽 벽 고정', max: '아래쪽 벽 고정' }, (v) => (this.roomAnchorY = v))),
+        h('p', { class: 'muted small' }, '치수를 입력하면 바로 도면에 반영됩니다. 다른 ‘실측 완료’ 치수는 그대로 지키고, 차이는 추정 구간이 흡수합니다.'),
         h('p', { class: 'muted small' }, `중심선 기준 ${f0(size.maxX - size.minX)} × ${f0(size.maxY - size.minY)} mm. 비정형 방은 외곽 사각형 기준이며, 세부 형태는 꼭짓점을 직접 편집하세요.`),
       ),
       section(
