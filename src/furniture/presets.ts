@@ -1,0 +1,35 @@
+/** 기본 가구 프리셋 (일반적인 시판 제품 기준 대략적인 치수, mm) */
+export interface FurniturePreset {
+  key: string;
+  name: string;
+  category: '거실' | '침실' | '주방' | '서재' | '가전' | '기타';
+  w: number;
+  d: number;
+  h: number;
+  z?: number;
+  color: string;
+  clearanceCheck?: boolean;
+}
+
+export const PRESETS: FurniturePreset[] = [
+  { key: 'sofa', name: '소파 (3인)', category: '거실', w: 2100, d: 900, h: 850, color: '#8a9bb0' },
+  { key: 'sofa-table', name: '소파 테이블', category: '거실', w: 1100, d: 550, h: 400, color: '#b9926b' },
+  { key: 'tv', name: 'TV (65인치)', category: '거실', w: 1450, d: 80, h: 840, z: 500, color: '#2b2b2b' },
+  { key: 'tv-stand', name: 'TV장', category: '거실', w: 1800, d: 400, h: 450, color: '#c8b49a' },
+  { key: 'bed-queen', name: '퀸 침대', category: '침실', w: 1500, d: 2000, h: 450, color: '#d9cbb6' },
+  { key: 'bed-king', name: '킹 침대', category: '침실', w: 1600, d: 2000, h: 450, color: '#d9cbb6' },
+  { key: 'bed-frame', name: '침대 프레임 (퀸)', category: '침실', w: 1600, d: 2150, h: 250, color: '#a07c5a' },
+  { key: 'mattress', name: '매트리스 (퀸)', category: '침실', w: 1500, d: 2000, h: 250, color: '#f1ece2' },
+  { key: 'desk', name: '컴퓨터 책상', category: '서재', w: 1400, d: 700, h: 730, color: '#c9a77c' },
+  { key: 'chair', name: '의자', category: '서재', w: 600, d: 600, h: 1100, color: '#555c66', clearanceCheck: false },
+  { key: 'bookshelf', name: '책장', category: '서재', w: 800, d: 300, h: 1800, color: '#b48c64' },
+  { key: 'dining-table', name: '식탁 (4인)', category: '주방', w: 1400, d: 800, h: 750, color: '#b98a5e' },
+  { key: 'dining-chair', name: '식탁 의자', category: '주방', w: 450, d: 500, h: 850, color: '#8c6a4c', clearanceCheck: false },
+  { key: 'drawer', name: '서랍장', category: '침실', w: 1000, d: 450, h: 900, color: '#c2a585' },
+  { key: 'wardrobe', name: '옷장', category: '침실', w: 1200, d: 600, h: 2100, color: '#d2c3ae' },
+  { key: 'fridge', name: '냉장고 (양문형)', category: '가전', w: 915, d: 930, h: 1800, color: '#c7ccd1' },
+  { key: 'washer', name: '세탁기', category: '가전', w: 690, d: 800, h: 1000, color: '#e4e7ea' },
+  { key: 'dryer', name: '건조기', category: '가전', w: 690, d: 800, h: 1000, color: '#dfe2e6' },
+  { key: 'robot-vacuum', name: '로봇청소기 (스테이션)', category: '가전', w: 450, d: 500, h: 550, color: '#3d4047', clearanceCheck: false },
+  { key: 'custom', name: '사용자 정의 가구', category: '기타', w: 1000, d: 600, h: 800, color: '#9aa7a0' },
+];

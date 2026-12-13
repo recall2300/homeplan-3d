@@ -1,0 +1,350 @@
+/** 왼쪽 패널: 공간 / 가구 / 설비 / 경고 목록 (모바일에서는 시트) */
+import type { Vec2 } from '../core/geometry';
+import { m2ToPyeong } from '../core/geometry';
+import {
+  activeScenario,
+  FIXTURE_TYPE_LABEL,
+  type Fixture,
+  type FixtureType,
+  ROOM_TYPE_LABEL,
+  uid,
+} from '../core/project';
+import { PRESETS } from '../furniture/presets';
+import { createFurniture } from '../models/furniture';
+import { roomAreaM2 } from '../models/room';
+import { confirmDialog, promptDialog } from './dialogs';
+import { clear, h, put } from './dom';
+import { button, select } from './fields';
+import type { InspectorCtx } from './inspector';
+
+export interface SidebarCtx extends InspectorCtx {
+  viewCenter(): Vec2;
+  closePanels(): void;
+}
+
+type Tab = 'rooms' | 'furniture' | 'fixtures' | 'issues';
+
+export class Sidebar {
+  readonly el: HTMLElement;
+  private tab: Tab = 'rooms';
+  private tabsEl: HTMLElement;
+  private body: HTMLElement;
+
+  constructor(private readonly ctx: SidebarCtx) {
+    this.tabsEl = h('div', { class: 'tabs', role: 'tablist' });
+    this.body = h('div', { class: 'side-body' });
+    this.el = h('nav', { class: 'sidebar', 'aria-label': '목록' }, this.tabsEl, this.body);
+  }
+
+  setTab(t: Tab): void {
+    this.tab = t;
+    this.render();
+  }
+
+  render(): void {
+    const tabs: [Tab, string][] = [
+      ['rooms', '공간'],
+      ['furniture', '가구'],
+      ['fixtures', '설비'],
+      ['issues', '경고'],
+    ];
+    clear(this.tabsEl);
+    const issueCount = this.ctx.validation().issues.length / 1 + this.ctx.structureIssues().length;
+    for (const [k, label] of tabs) {
+      this.tabsEl.append(
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            class: `tab${this.tab === k ? ' active' : ''}`,
+            'aria-selected': String(this.tab === k),
+            onclick: () => this.setTab(k),
+          },
+          label,
+          k === 'issues' && issueCount ? h('span', { class: 'badge' }, String(issueCount)) : null,
+        ),
+      );
+    }
+    clear(this.body);
+    if (this.tab === 'rooms') this.renderRooms();
+    else if (this.tab === 'furniture') this.renderFurniture();
+    else if (this.tab === 'fixtures') this.renderFixtures();
+    else this.renderIssues();
+  }
+
+  private renderRooms(): void {
+    const { store } = this.ctx;
+    const p = store.project;
+    const sel = store.selection;
+    const list = h('ul', { class: 'item-list' });
+    for (const r of p.rooms) {
+      const a = roomAreaM2(p, r);
+      list.append(
+        h(
+          'li',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `item${sel?.kind === 'room' && sel.id === r.id ? ' active' : ''}`,
+              onclick: () => {
+                store.select({ kind: 'room', id: r.id });
+                this.ctx.closePanels();
+              },
+            },
+            h('span', { class: 'item-name' }, r.name),
+            h('span', { class: 'item-sub' }, `${ROOM_TYPE_LABEL[r.type]} · ${a.toFixed(1)}㎡ (${m2ToPyeong(a).toFixed(1)}평)`),
+          ),
+        ),
+      );
+    }
+    const focus = store.ui.focusRoomId;
+    put(
+      this.body,
+      list,
+      focus ? button('3D 방 집중 해제', () => this.ctx.focusRoom(null), { class: 'btn full' }) : null,
+      h('p', { class: 'muted small' }, '방을 선택하면 오른쪽 패널에서 치수·천장 높이·실측 상태를 편집할 수 있습니다.'),
+    );
+  }
+
+  private renderFurniture(): void {
+    const { store } = this.ctx;
+    const p = store.project;
+    const sc = activeScenario(p);
+    const sel = store.selection;
+    // 시나리오
+    const scSel = select(sc.id, p.scenarios.map((s) => [s.id, `${s.name} (${s.furniture.length})`] as [string, string]), (id) => {
+      store.commit('시나리오 전환', (pp) => (pp.activeScenarioId = id));
+      store.select(null);
+    });
+    const scenarioBox = h(
+      'div',
+      { class: 'scenario' },
+      h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '배치 시나리오'), scSel),
+      h(
+        'div',
+        { class: 'btn-row' },
+        button('새 안', async () => {
+          const name = await promptDialog('새 시나리오', '이름', `${String.fromCharCode(65 + p.scenarios.length)}안`);
+          if (!name) return;
+          store.commit('시나리오 추가', (pp) => {
+            const id = uid('sc');
+            pp.scenarios.push({ id, name, furniture: [] });
+            pp.activeScenarioId = id;
+          });
+        }),
+        button('복제', () => {
+          store.commit('시나리오 복제', (pp) => {
+            const cur = activeScenario(pp);
+            const id = uid('sc');
+            const idMap = new Map<string, string>();
+            const furniture = cur.furniture.map((f) => {
+              const nid = uid('f');
+              idMap.set(f.id, nid);
+              return { ...JSON.parse(JSON.stringify(f)), id: nid };
+            });
+            for (const f of furniture) f.ignoreCollisionWith = f.ignoreCollisionWith.map((x: string) => idMap.get(x) ?? x);
+            pp.scenarios.push({ id, name: `${cur.name} 복사`, furniture });
+            pp.activeScenarioId = id;
+          });
+        }),
+        button('이름', async () => {
+          const name = await promptDialog('시나리오 이름 변경', '이름', sc.name);
+          if (name) store.commit('시나리오 이름', (pp) => (activeScenario(pp).name = name));
+        }),
+        button('삭제', async () => {
+          if (p.scenarios.length <= 1) return;
+          if (!(await confirmDialog('시나리오 삭제', `"${sc.name}" 시나리오와 가구 ${sc.furniture.length}개를 삭제할까요?`, '삭제', true))) return;
+          store.commit('시나리오 삭제', (pp) => {
+            pp.scenarios = pp.scenarios.filter((s) => s.id !== sc.id);
+            pp.activeScenarioId = pp.scenarios[0].id;
+          });
+          store.select(null);
+        }, { class: 'btn danger', disabled: p.scenarios.length <= 1 }),
+      ),
+    );
+
+    const list = h('ul', { class: 'item-list' });
+    for (const f of sc.furniture) {
+      const issues = this.ctx.validation().byFurniture.get(f.id) ?? [];
+      list.append(
+        h(
+          'li',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `item${sel?.kind === 'furniture' && sel.id === f.id ? ' active' : ''}`,
+              onclick: () => {
+                store.select({ kind: 'furniture', id: f.id });
+                this.ctx.closePanels();
+              },
+            },
+            h('span', { class: 'swatch', style: `background:${f.color}` }),
+            h('span', { class: 'item-name' }, f.name, f.locked ? ' 🔒' : '', issues.length ? h('span', { class: issues.some((i) => i.severity === 'error') ? 'dot err' : 'dot warn' }) : null),
+            h('span', { class: 'item-sub' }, `${f.w}×${f.d}×${f.h}`),
+          ),
+        ),
+      );
+    }
+    this.body.append(
+      scenarioBox,
+      h('h3', { class: 'side-h' }, '가구 추가'),
+      this.presetGrid(),
+      h('h3', { class: 'side-h' }, `배치된 가구 (${sc.furniture.length})`),
+      sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다.'),
+    );
+  }
+
+  /** 프리셋 버튼 그리드 (모바일 "가구 추가" 패널에서도 사용) */
+  presetGrid(): HTMLElement {
+    const { store } = this.ctx;
+    const grid = h('div', { class: 'preset-grid' });
+    for (const pr of PRESETS) {
+      grid.append(
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'preset',
+            title: `${pr.w}×${pr.d}×${pr.h}mm`,
+            onclick: () => {
+              const c = this.ctx.viewCenter();
+              const f = createFurniture(pr, Math.round(c.x / 50) * 50, Math.round(c.y / 50) * 50);
+              store.commit(`${pr.name} 추가`, (pp) => activeScenario(pp).furniture.push(f));
+              store.setUI({ mode: 'edit' });
+              store.select({ kind: 'furniture', id: f.id });
+              this.ctx.closePanels();
+            },
+          },
+          h('span', { class: 'swatch', style: `background:${pr.color}` }),
+          h('span', null, pr.name),
+        ),
+      );
+    }
+    return grid;
+  }
+
+  private renderFixtures(): void {
+    const { store } = this.ctx;
+    const p = store.project;
+    const sel = store.selection;
+    let addType: FixtureType = 'outlet';
+    const typeSel = select(addType, FIXTURE_TYPE_LABEL, (v) => (addType = v));
+    const add = button('추가', () => {
+      const c = this.ctx.viewCenter();
+      const small = ['outlet', 'lan', 'switch'].includes(addType);
+      const dims: Record<FixtureType, [number, number, number, number]> = {
+        outlet: [120, 40, 80, 300],
+        lan: [120, 40, 80, 300],
+        switch: [80, 40, 120, 1200],
+        aircon: [900, 250, 300, 1900],
+        closet: [1200, 600, 2300, 0],
+        counter: [1800, 600, 850, 0],
+        pipe: [300, 300, 2300, 0],
+        column: [400, 400, 2300, 0],
+        other: [500, 500, 500, 0],
+      };
+      const [w, d, hh, z] = dims[addType];
+      const fx: Fixture = {
+        id: uid('fx'),
+        type: addType,
+        name: FIXTURE_TYPE_LABEL[addType],
+        x: Math.round(c.x),
+        y: Math.round(c.y),
+        z,
+        w,
+        d,
+        h: hh,
+        rotation: 0,
+        color: small ? '#f6b26b' : addType === 'column' ? '#9a9a9a' : '#d8cdb9',
+        status: 'unmeasured',
+      };
+      store.commit('설비 추가', (pp) => pp.fixtures.push(fx));
+      store.select({ kind: 'fixture', id: fx.id });
+      this.ctx.closePanels();
+    });
+    const list = h('ul', { class: 'item-list' });
+    for (const fx of p.fixtures) {
+      list.append(
+        h(
+          'li',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `item${sel?.kind === 'fixture' && sel.id === fx.id ? ' active' : ''}`,
+              onclick: () => {
+                store.select({ kind: 'fixture', id: fx.id });
+                this.ctx.closePanels();
+              },
+            },
+            h('span', { class: 'item-name' }, fx.name),
+            h('span', { class: 'item-sub' }, FIXTURE_TYPE_LABEL[fx.type]),
+          ),
+        ),
+      );
+    }
+    this.body.append(
+      h('div', { class: 'add-row' }, typeSel, add),
+      h('p', { class: 'muted small' }, '콘센트·랜포트·스위치·에어컨·붙박이장·배관·기둥 등. 추가 후 위치와 높이를 입력하세요. 콘센트·랜·스위치는 가구 충돌 검사에서 제외됩니다.'),
+      list,
+    );
+  }
+
+  private renderIssues(): void {
+    const { store } = this.ctx;
+    const st = this.ctx.structureIssues();
+    const pl = this.ctx.validation().issues;
+    const seen = new Set<string>();
+    const list = h('ul', { class: 'item-list' });
+    for (const i of pl) {
+      if (seen.has(i.message)) continue;
+      seen.add(i.message);
+      list.append(
+        h(
+          'li',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `item issue ${i.severity}`,
+              onclick: () => {
+                store.select({ kind: 'furniture', id: i.furnitureId });
+                this.ctx.closePanels();
+              },
+            },
+            h('span', { class: 'item-name' }, i.message),
+          ),
+        ),
+      );
+    }
+    for (const i of st) {
+      const ref = i.refs[0];
+      list.append(
+        h(
+          'li',
+          null,
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `item issue ${i.severity}`,
+              onclick: () => {
+                if (ref) store.select({ kind: ref.kind, id: ref.id });
+                this.ctx.closePanels();
+              },
+            },
+            h('span', { class: 'item-name' }, i.message),
+          ),
+        ),
+      );
+    }
+    this.body.append(list.children.length ? list : h('p', { class: 'ok' }, '경고가 없습니다.'));
+  }
+}

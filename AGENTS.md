@@ -1,0 +1,66 @@
+# AGENTS.md — HomePlan 3D 개발 가이드 (AI 코딩 에이전트용)
+
+## 목적
+실제 아파트(초기 데이터: 사용자 평면도) 구조를 2D/3D로 보고, mm 단위 실측값을 입력하고, 가구를 배치·검증하는 **개인용, 서버 없는** 웹 앱. 우선순위: 실행 속도 > 정확성 > 편집 편의성 > 그래픽.
+
+## 절대 원칙
+1. **런타임 의존성은 `three` 하나.** 새 라이브러리 추가 전 반드시 사용자 확인. CDN/외부 API/유료 서비스 금지. 빌드 결과는 오프라인·하위 경로(`base: './'`)에서 동작해야 함.
+2. **단위는 mm.** 3D에서만 ×0.001(m)로 변환 (`renderer3d.ts`의 `MM`).
+3. **원본 데이터(`Project`)와 렌더링 분리.** 렌더러는 `Project`를 읽기만 하고 Three 객체/SVG 노드를 저장하지 않는다. 2D/3D는 같은 데이터를 사용한다.
+4. **충돌/불일치 시 데이터를 자동 수정하지 않는다.** 경고(`Issue`, `PlacementIssue`)만 반환. 가구를 강제로 밀지 않는다.
+5. **공유 꼭짓점.** 벽(`a`,`b`)과 방(`vertexIds`)은 꼭짓점 id를 참조한다. 좌표를 복사하지 말 것. 벽을 분할하면 방 폴리곤에도 꼭짓점을 삽입한다(`splitWall`).
+6. **모든 변경은 `store.commit(label, fn)`** (드래그는 `begin`→`live`→`end`). 그래야 undo/redo·자동 저장·재렌더가 일관된다.
+7. **UI 문자열은 한국어.** 작동하지 않는 기능을 버튼만 만들어 두지 않는다.
+8. **실측 상태**(`unmeasured|estimated|measured`)를 가진 값은 `Measured` 타입을 사용한다. `measured`인 값은 형상이 바뀌어도 값을 덮어쓰지 않는다(`syncWallLengths`).
+9. 테스트하지 못한 환경(실기기 등)을 테스트 완료라고 README에 쓰지 않는다.
+
+## 아키텍처
+```
+main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
+  ├─ core/store.ts       상태(project, selection, ui) + 이벤트 + History
+  ├─ renderers/renderer2d.ts  SVG (viewBox=mm), 라벨 크기는 CSS 변수 --u(=mm/px)
+  ├─ editors/interaction2d.ts  pointer events (마우스/터치/핀치/휠)
+  ├─ renderers/renderer3d.ts  dynamic import, 온디맨드 렌더, OrbitControls
+  ├─ ui/inspector.ts     선택 객체 속성 편집 (모바일: 하단 시트)
+  ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
+  ├─ validation/placement.ts  가구 배치 검증 (순수 함수)
+  └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O
+```
+- `core/`, `models/`, `validation/`, `storage/{storage,validate,migrate}.ts` 는 **DOM 비의존 순수 로직** → vitest(node)로 테스트.
+- 3D 모듈은 `App.ensure3D()`에서만 import (지연 로딩). 2D 코드에서 three를 import하지 말 것.
+- `Store` 이벤트: `project | selection | ui | replace`. App이 검증 캐시를 무효화하고 2D/3D/패널을 rAF로 갱신.
+
+## 데이터 모델 (`src/core/project.ts`, schemaVersion 1)
+| 필드 | 설명 |
+| --- | --- |
+| `vertices[] {id,x,y}` | 공유 꼭짓점 (평면 좌표 +x 오른쪽, +y 아래) |
+| `walls[] {id,a,b,kind,thickness,height,length}` | 중심선 벽. `kind: exterior/interior/virtual(벽 없는 경계)`. `length`는 기록값(Measured) |
+| `rooms[] {id,name,type,vertexIds,ceilingHeight,trayCeiling,innerWidth,innerDepth,measuredArea}` | 다각형 방. 면적은 저장하지 않고 계산 |
+| `openings[] {id,type,wallId,offset,width,height,sill,hinge,side}` | 문/창. `offset`=벽 a에서 개구부 시작까지, `side`=벽 a→b 기준 +90° 법선 쪽(1) / 반대(-1) |
+| `fixtures[]` | 고정 설비(중심 x,y / 하단 z / w,d,h / rotation). outlet·lan·switch는 충돌 제외 |
+| `scenarios[] {id,name,furniture[]}`, `activeScenarioId` | 가구는 시나리오 단위 |
+| `furniture {x,y=중심, z=하단, w,d,h, rotation(°, 화면 시계방향), locked, clearanceCheck, ignoreCollisionWith[]}` | |
+| `referenceImage` | 원본 평면도 오버레이 (mm 위치/크기) |
+| `settings` | 표시·스냅·3D 시각화 옵션. `wallDisplayHeight`는 **시각화 전용** |
+
+### 스키마 변경 절차
+1. `SCHEMA_VERSION` 증가 2. `storage/migrate.ts`의 `MIGRATIONS[이전버전]` 추가 3. `storage/validate.ts` 갱신 4. 이전 버전 JSON 불러오기 테스트 추가 5. `scripts/build-default-project.ts` 출력 갱신.
+
+## 주요 알고리즘
+- 벽 길이 변경: `planWallLength` → `VertexMoves` → `analyzeMoves`(복제본에 적용해 영향/충돌 계산) → 사용자 확인 → `applyVertexMoves`. `stretch`는 기준선 너머 모든 꼭짓점 평행 이동(직교 유지), `vertex`는 끝점만.
+- 3D 벽: `wallPieces3D`가 개구부 기준으로 상자 조각(문 상부, 창 하부/상부) 생성. 끝 조각은 두께/2 연장.
+- 충돌: OBB 꼭짓점(`rectCorners`) + SAT(`convexOverlapDepth`), 1mm 이하 겹침은 접촉. 높이 구간(`rangesOverlap`) 겹칠 때만. 벽은 문/개구부 구간을 뺀 조각(`wallCollisionPolygons`). 문 열림은 부채꼴 볼록 다각형.
+- 스냅: `editors/snap.ts` (격자, 벽면, 꼭짓점 정렬).
+
+## 개발 / 테스트 규칙
+- 변경 후 반드시: `npm run typecheck && npm test && npm run build`
+- 순수 로직(기하·검증·저장·구조 편집)을 바꾸면 `tests/`에 테스트 추가. 기본 평면도 무결성 테스트(`walls.test.ts`)를 깨뜨리지 말 것.
+- 초기 구조를 바꿀 때는 JSON을 직접 고치지 말고 `scripts/build-default-project.ts`를 수정 후 `node scripts/build-default-project.ts` 실행.
+- 성능: 연속 렌더 루프 금지(`requestRender` 사용), Geometry/Material 재사용, 새 Three 리소스는 `destroy()`/`clearRoot()`에서 dispose.
+- 터치 영역 최소 44px, `touch-action: none`은 캔버스/SVG에만.
+- 기존 사용자 데이터 보호: 손상 데이터 덮어쓰기 금지, 파괴적 작업은 `confirmDialog`.
+
+## 향후 작업 후보
+- NAS 동기화 어댑터 (`StorageAdapter` 구현: WebDAV/간단한 REST), 충돌 시 버전 비교
+- PDF 내보내기, glTF 가구 모델(선택적 지연 로딩), 우물천장 3D 표시, 방위 표시
+- 측정 결과 저장, 치수선(dimension line) 객체

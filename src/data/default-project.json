@@ -1,0 +1,2423 @@
+{
+  "schemaVersion": 1,
+  "id": "prj_default",
+  "info": {
+    "name": "망포동 726 104동",
+    "address": "망포동 726 104동",
+    "memo": "평면도 이미지 비율 기반 추정 구조 (약 23mm/px). 모든 치수는 추정값이며 실측 후 수정 필요.",
+    "createdAt": "2026-12-13T00:00:00.000Z",
+    "updatedAt": "2026-12-13T00:00:00.000Z"
+  },
+  "units": "mm",
+  "defaultCeilingHeight": {
+    "value": 2300,
+    "status": "estimated"
+  },
+  "vertices": [
+    {
+      "id": "v1",
+      "x": 0,
+      "y": 750
+    },
+    {
+      "id": "v2",
+      "x": 4100,
+      "y": 750
+    },
+    {
+      "id": "v3",
+      "x": 4100,
+      "y": 0
+    },
+    {
+      "id": "v4",
+      "x": 8200,
+      "y": 0
+    },
+    {
+      "id": "v5",
+      "x": 8200,
+      "y": 750
+    },
+    {
+      "id": "v6",
+      "x": 11950,
+      "y": 750
+    },
+    {
+      "id": "v7",
+      "x": 11950,
+      "y": 4350
+    },
+    {
+      "id": "v8",
+      "x": 12750,
+      "y": 4350
+    },
+    {
+      "id": "v9",
+      "x": 12750,
+      "y": 5750
+    },
+    {
+      "id": "v10",
+      "x": 14300,
+      "y": 5750
+    },
+    {
+      "id": "v11",
+      "x": 14300,
+      "y": 8850
+    },
+    {
+      "id": "v12",
+      "x": 8350,
+      "y": 8850
+    },
+    {
+      "id": "v13",
+      "x": 8350,
+      "y": 9000
+    },
+    {
+      "id": "v14",
+      "x": 0,
+      "y": 9000
+    },
+    {
+      "id": "v15",
+      "x": 1700,
+      "y": 750
+    },
+    {
+      "id": "v16",
+      "x": 1700,
+      "y": 4350
+    },
+    {
+      "id": "v17",
+      "x": 1700,
+      "y": 1950
+    },
+    {
+      "id": "v18",
+      "x": 3500,
+      "y": 1950
+    },
+    {
+      "id": "v19",
+      "x": 3500,
+      "y": 750
+    },
+    {
+      "id": "v20",
+      "x": 3500,
+      "y": 4350
+    },
+    {
+      "id": "v21",
+      "x": 4100,
+      "y": 9000
+    },
+    {
+      "id": "v22",
+      "x": 0,
+      "y": 4350
+    },
+    {
+      "id": "v23",
+      "x": 4100,
+      "y": 4350
+    },
+    {
+      "id": "v24",
+      "x": 0,
+      "y": 7750
+    },
+    {
+      "id": "v25",
+      "x": 4100,
+      "y": 7750
+    },
+    {
+      "id": "v26",
+      "x": 1250,
+      "y": 7750
+    },
+    {
+      "id": "v27",
+      "x": 1250,
+      "y": 9000
+    },
+    {
+      "id": "v28",
+      "x": 8200,
+      "y": 4350
+    },
+    {
+      "id": "v29",
+      "x": 8200,
+      "y": 1950
+    },
+    {
+      "id": "v30",
+      "x": 10450,
+      "y": 1950
+    },
+    {
+      "id": "v31",
+      "x": 10000,
+      "y": 1950
+    },
+    {
+      "id": "v32",
+      "x": 10000,
+      "y": 4350
+    },
+    {
+      "id": "v33",
+      "x": 10450,
+      "y": 750
+    },
+    {
+      "id": "v34",
+      "x": 10450,
+      "y": 4350
+    },
+    {
+      "id": "v35",
+      "x": 8350,
+      "y": 5750
+    },
+    {
+      "id": "v36",
+      "x": 11300,
+      "y": 5750
+    },
+    {
+      "id": "v37",
+      "x": 11300,
+      "y": 8850
+    },
+    {
+      "id": "v38",
+      "x": 4100,
+      "y": 4150
+    },
+    {
+      "id": "v39",
+      "x": 8200,
+      "y": 4150
+    },
+    {
+      "id": "v40",
+      "x": 8350,
+      "y": 4350
+    }
+  ],
+  "walls": [
+    {
+      "id": "w1",
+      "a": "v1",
+      "b": "v15",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1700,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w2",
+      "a": "v15",
+      "b": "v19",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1800,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w3",
+      "a": "v19",
+      "b": "v2",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 600,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w4",
+      "a": "v2",
+      "b": "v3",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 750,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w5",
+      "a": "v3",
+      "b": "v4",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 4100,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w6",
+      "a": "v4",
+      "b": "v5",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 750,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w7",
+      "a": "v5",
+      "b": "v33",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w8",
+      "a": "v33",
+      "b": "v6",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1500,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w9",
+      "a": "v6",
+      "b": "v7",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3600,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w10",
+      "a": "v7",
+      "b": "v8",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 800,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w11",
+      "a": "v8",
+      "b": "v9",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w12",
+      "a": "v9",
+      "b": "v10",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1550,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w13",
+      "a": "v10",
+      "b": "v11",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3100,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w14",
+      "a": "v11",
+      "b": "v37",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3000,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w15",
+      "a": "v37",
+      "b": "v12",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2950,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w16",
+      "a": "v12",
+      "b": "v13",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 150,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w17",
+      "a": "v13",
+      "b": "v21",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 4250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w18",
+      "a": "v21",
+      "b": "v27",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2850,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w19",
+      "a": "v27",
+      "b": "v14",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w20",
+      "a": "v14",
+      "b": "v24",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w21",
+      "a": "v24",
+      "b": "v22",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w22",
+      "a": "v22",
+      "b": "v1",
+      "kind": "exterior",
+      "thickness": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3600,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w23",
+      "a": "v15",
+      "b": "v17",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w24",
+      "a": "v17",
+      "b": "v16",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w25",
+      "a": "v17",
+      "b": "v18",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1800,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w26",
+      "a": "v19",
+      "b": "v18",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w27",
+      "a": "v18",
+      "b": "v20",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w28",
+      "a": "v2",
+      "b": "v38",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w29",
+      "a": "v38",
+      "b": "v23",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w30",
+      "a": "v23",
+      "b": "v25",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w31",
+      "a": "v25",
+      "b": "v21",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w32",
+      "a": "v22",
+      "b": "v16",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1700,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w33",
+      "a": "v16",
+      "b": "v20",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1800,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w34",
+      "a": "v20",
+      "b": "v23",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 600,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w35",
+      "a": "v24",
+      "b": "v26",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w36",
+      "a": "v26",
+      "b": "v25",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2850,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w37",
+      "a": "v26",
+      "b": "v27",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1250,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w38",
+      "a": "v5",
+      "b": "v29",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w39",
+      "a": "v29",
+      "b": "v39",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w40",
+      "a": "v39",
+      "b": "v28",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w41",
+      "a": "v29",
+      "b": "v31",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1800,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w42",
+      "a": "v31",
+      "b": "v30",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 450,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w43",
+      "a": "v31",
+      "b": "v32",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w44",
+      "a": "v33",
+      "b": "v30",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1200,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w45",
+      "a": "v30",
+      "b": "v34",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w46",
+      "a": "v28",
+      "b": "v40",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 150,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w47",
+      "a": "v40",
+      "b": "v32",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1650,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w48",
+      "a": "v32",
+      "b": "v34",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 450,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w49",
+      "a": "v35",
+      "b": "v36",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 2950,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w50",
+      "a": "v36",
+      "b": "v9",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1450,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w51",
+      "a": "v35",
+      "b": "v12",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3100,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w52",
+      "a": "v36",
+      "b": "v37",
+      "kind": "interior",
+      "thickness": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 3100,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w53",
+      "a": "v38",
+      "b": "v39",
+      "kind": "virtual",
+      "thickness": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 4100,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w54",
+      "a": "v40",
+      "b": "v35",
+      "kind": "virtual",
+      "thickness": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1400,
+        "status": "estimated"
+      }
+    },
+    {
+      "id": "w55",
+      "a": "v34",
+      "b": "v7",
+      "kind": "virtual",
+      "thickness": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "length": {
+        "value": 1500,
+        "status": "estimated"
+      }
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room_kitchen",
+      "name": "주방/식당",
+      "type": "kitchen",
+      "vertexIds": [
+        "v3",
+        "v4",
+        "v5",
+        "v29",
+        "v39",
+        "v38",
+        "v2"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_living",
+      "name": "거실",
+      "type": "living",
+      "vertexIds": [
+        "v38",
+        "v39",
+        "v28",
+        "v40",
+        "v35",
+        "v12",
+        "v13",
+        "v21",
+        "v25",
+        "v23"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_hall",
+      "name": "복도",
+      "type": "hallway",
+      "vertexIds": [
+        "v40",
+        "v32",
+        "v34",
+        "v7",
+        "v8",
+        "v9",
+        "v36",
+        "v35"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_entrance",
+      "name": "현관",
+      "type": "entrance",
+      "vertexIds": [
+        "v33",
+        "v6",
+        "v7",
+        "v34",
+        "v30"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_bath",
+      "name": "공용 욕실",
+      "type": "bathroom",
+      "vertexIds": [
+        "v29",
+        "v31",
+        "v32",
+        "v40",
+        "v28",
+        "v39"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_utility2",
+      "name": "다용도실 (추정)",
+      "type": "utility",
+      "vertexIds": [
+        "v5",
+        "v33",
+        "v30",
+        "v31",
+        "v29"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_master",
+      "name": "안방",
+      "type": "bedroom",
+      "vertexIds": [
+        "v22",
+        "v16",
+        "v20",
+        "v23",
+        "v25",
+        "v26",
+        "v24"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_dress",
+      "name": "드레스룸",
+      "type": "dressroom",
+      "vertexIds": [
+        "v1",
+        "v15",
+        "v17",
+        "v16",
+        "v22"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_master_bath",
+      "name": "안방 욕실",
+      "type": "bathroom",
+      "vertexIds": [
+        "v17",
+        "v18",
+        "v20",
+        "v16"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_storage1",
+      "name": "안방 수납 (추정)",
+      "type": "storage",
+      "vertexIds": [
+        "v15",
+        "v19",
+        "v18",
+        "v17"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_balcony",
+      "name": "발코니",
+      "type": "balcony",
+      "vertexIds": [
+        "v26",
+        "v25",
+        "v21",
+        "v27"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_outdoor",
+      "name": "실외기실 (추정)",
+      "type": "utility",
+      "vertexIds": [
+        "v24",
+        "v26",
+        "v27",
+        "v14"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_bed1",
+      "name": "작은방 1",
+      "type": "bedroom",
+      "vertexIds": [
+        "v35",
+        "v36",
+        "v37",
+        "v12"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    },
+    {
+      "id": "room_bed2",
+      "name": "작은방 2",
+      "type": "bedroom",
+      "vertexIds": [
+        "v36",
+        "v9",
+        "v10",
+        "v11",
+        "v37"
+      ],
+      "ceilingHeight": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "trayCeiling": {
+        "enabled": false,
+        "height": {
+          "value": 2400,
+          "status": "unmeasured"
+        },
+        "inset": 400
+      },
+      "innerWidth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "innerDepth": {
+        "value": 0,
+        "status": "unmeasured"
+      },
+      "measuredArea": {
+        "value": 0,
+        "status": "unmeasured"
+      }
+    }
+  ],
+  "openings": [
+    {
+      "id": "op1",
+      "type": "door",
+      "wallId": "w9",
+      "name": "현관문",
+      "offset": {
+        "value": 1300,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 950,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": -1
+    },
+    {
+      "id": "op2",
+      "type": "door",
+      "wallId": "w30",
+      "name": "안방 문",
+      "offset": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op3",
+      "type": "opening",
+      "wallId": "w32",
+      "name": "드레스룸 입구",
+      "offset": {
+        "value": 500,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op4",
+      "type": "door",
+      "wallId": "w33",
+      "name": "안방 욕실 문",
+      "offset": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 700,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": -1
+    },
+    {
+      "id": "op5",
+      "type": "door",
+      "wallId": "w23",
+      "name": "안방 수납 문",
+      "offset": {
+        "value": 500,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 600,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": -1
+    },
+    {
+      "id": "op6",
+      "type": "sliding",
+      "wallId": "w36",
+      "name": "발코니 미닫이문",
+      "offset": {
+        "value": 250,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 2300,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op7",
+      "type": "door",
+      "wallId": "w37",
+      "name": "실외기실 문",
+      "offset": {
+        "value": 150,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 700,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": -1
+    },
+    {
+      "id": "op8",
+      "type": "door",
+      "wallId": "w38",
+      "name": "다용도실 문",
+      "offset": {
+        "value": 500,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 600,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": -1
+    },
+    {
+      "id": "op9",
+      "type": "door",
+      "wallId": "w47",
+      "name": "공용 욕실 문",
+      "offset": {
+        "value": 50,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 700,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": -1
+    },
+    {
+      "id": "op10",
+      "type": "door",
+      "wallId": "w49",
+      "name": "작은방1 문",
+      "offset": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op11",
+      "type": "door",
+      "wallId": "w50",
+      "name": "작은방2 문",
+      "offset": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 0,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op12",
+      "type": "window",
+      "wallId": "w1",
+      "name": "드레스룸 창",
+      "offset": {
+        "value": 600,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 800,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1200,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op13",
+      "type": "window",
+      "wallId": "w2",
+      "name": "안방 수납 창",
+      "offset": {
+        "value": 200,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 1400,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1200,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op14",
+      "type": "window",
+      "wallId": "w5",
+      "name": "주방 창",
+      "offset": {
+        "value": 1650,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 1150,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1000,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 1000,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op15",
+      "type": "window",
+      "wallId": "w7",
+      "name": "다용도실 창",
+      "offset": {
+        "value": 450,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 1250,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1200,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op16",
+      "type": "window",
+      "wallId": "w8",
+      "name": "현관 창",
+      "offset": {
+        "value": 450,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 1100,
+        "status": "estimated"
+      },
+      "hinge": "start",
+      "side": 1
+    },
+    {
+      "id": "op17",
+      "type": "window",
+      "wallId": "w19",
+      "name": "실외기실 창",
+      "offset": {
+        "value": 250,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 800,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1800,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 300,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": 1
+    },
+    {
+      "id": "op18",
+      "type": "window",
+      "wallId": "w18",
+      "name": "발코니 창",
+      "offset": {
+        "value": 550,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1800,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 300,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": 1
+    },
+    {
+      "id": "op19",
+      "type": "window",
+      "wallId": "w17",
+      "name": "거실 창",
+      "offset": {
+        "value": 650,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 3100,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 2100,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 100,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": 1
+    },
+    {
+      "id": "op20",
+      "type": "window",
+      "wallId": "w15",
+      "name": "작은방1 창",
+      "offset": {
+        "value": 500,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 1950,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1200,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": 1
+    },
+    {
+      "id": "op21",
+      "type": "window",
+      "wallId": "w14",
+      "name": "작은방2 창",
+      "offset": {
+        "value": 500,
+        "status": "estimated"
+      },
+      "width": {
+        "value": 2000,
+        "status": "estimated"
+      },
+      "height": {
+        "value": 1200,
+        "status": "estimated"
+      },
+      "sill": {
+        "value": 900,
+        "status": "estimated"
+      },
+      "hinge": "end",
+      "side": 1
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "fx1",
+      "type": "closet",
+      "name": "드레스룸 붙박이장",
+      "x": 325,
+      "y": 2575,
+      "z": 0,
+      "w": 450,
+      "d": 3450,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#d8cdb9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx2",
+      "type": "closet",
+      "name": "벽체 수납 (추정)",
+      "x": 3800,
+      "y": 2375,
+      "z": 0,
+      "w": 500,
+      "d": 3150,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#d8cdb9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx3",
+      "type": "column",
+      "name": "기둥 (추정)",
+      "x": 3800,
+      "y": 4125,
+      "z": 0,
+      "w": 500,
+      "d": 350,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#9a9a9a",
+      "status": "estimated"
+    },
+    {
+      "id": "fx4",
+      "type": "pipe",
+      "name": "안방 욕실 샤프트",
+      "x": 3225,
+      "y": 2425,
+      "z": 0,
+      "w": 450,
+      "d": 850,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#a7a7a7",
+      "status": "estimated"
+    },
+    {
+      "id": "fx5",
+      "type": "pipe",
+      "name": "공용 욕실 샤프트",
+      "x": 10225,
+      "y": 2425,
+      "z": 0,
+      "w": 350,
+      "d": 850,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#a7a7a7",
+      "status": "estimated"
+    },
+    {
+      "id": "fx6",
+      "type": "pipe",
+      "name": "주방 샤프트",
+      "x": 4500,
+      "y": 425,
+      "z": 0,
+      "w": 700,
+      "d": 650,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#a7a7a7",
+      "status": "estimated"
+    },
+    {
+      "id": "fx7",
+      "type": "counter",
+      "name": "주방 싱크대",
+      "x": 6500,
+      "y": 400,
+      "z": 0,
+      "w": 3300,
+      "d": 600,
+      "h": 850,
+      "rotation": 0,
+      "color": "#e8e2d6",
+      "status": "estimated"
+    },
+    {
+      "id": "fx8",
+      "type": "counter",
+      "name": "아일랜드/식탁 (평면도 표기)",
+      "x": 5800,
+      "y": 2425,
+      "z": 0,
+      "w": 600,
+      "d": 950,
+      "h": 900,
+      "rotation": 0,
+      "color": "#e8e2d6",
+      "status": "estimated"
+    },
+    {
+      "id": "fx9",
+      "type": "closet",
+      "name": "주방 붙박이장",
+      "x": 7900,
+      "y": 3050,
+      "z": 0,
+      "w": 500,
+      "d": 2100,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#e8e2d6",
+      "status": "estimated"
+    },
+    {
+      "id": "fx10",
+      "type": "closet",
+      "name": "신발장",
+      "x": 11200,
+      "y": 1050,
+      "z": 0,
+      "w": 1400,
+      "d": 400,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#d8cdb9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx11",
+      "type": "closet",
+      "name": "작은방2 붙박이장",
+      "x": 13525,
+      "y": 6125,
+      "z": 0,
+      "w": 1450,
+      "d": 650,
+      "h": 2300,
+      "rotation": 0,
+      "color": "#d8cdb9",
+      "status": "estimated"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "sc_a",
+      "name": "A안",
+      "furniture": []
+    },
+    {
+      "id": "sc_b",
+      "name": "B안",
+      "furniture": []
+    }
+  ],
+  "activeScenarioId": "sc_a",
+  "referenceImage": {
+    "src": "assets/floorplan.png",
+    "x": -115,
+    "y": -1150,
+    "width": 14904,
+    "height": 10626,
+    "opacity": 0.35,
+    "visible": false
+  },
+  "settings": {
+    "theme": "system",
+    "gridSize": 500,
+    "showGrid": true,
+    "snapGrid": true,
+    "snapStep": 50,
+    "snapWall": true,
+    "showDimensions": true,
+    "showFurniture": true,
+    "showCeiling": false,
+    "showWalls": true,
+    "wallDisplayHeight": null,
+    "wallOpacity": 1,
+    "clearanceMin": 600
+  }
+}

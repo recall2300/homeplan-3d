@@ -1,0 +1,12 @@
+{
+  "name": "HomePlan 3D",
+  "short_name": "HomePlan",
+  "description": "개인용 2D/3D 홈 플래너",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef0f2",
+  "theme_color": "#2f6fd6",
+  "lang": "ko",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

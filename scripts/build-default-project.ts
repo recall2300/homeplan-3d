@@ -1,0 +1,273 @@
+/**
+ * 첨부 평면도(public/assets/floorplan.png)를 분석해 얻은 좌표로 초기 프로젝트 JSON을 생성한다.
+ *   node scripts/build-default-project.ts
+ * → src/data/default-project.json
+ *
+ * 축척: 평면도 이미지 약 23 mm/px (침실·거실 폭이 일반 30평대 판상형과 맞도록 추정)
+ * 원점: 평면도 외곽 좌상단 (잘라낸 이미지 기준 px (5, 50))
+ * 모든 수치는 추정값(status: 'estimated') — 실측 후 앱에서 수정한다.
+ *
+ * 이 스크립트는 Node의 TypeScript 타입 제거 실행을 위해 외부 import 없이 독립적으로 작성됨.
+ */
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+
+type P = [number, number];
+type Status = 'unmeasured' | 'estimated' | 'measured';
+const M = (value: number, status: Status = 'estimated') => ({ value, status });
+
+const EXT = 200; // 외벽 두께 (추정)
+const INT = 100; // 내벽 두께 (추정)
+const H = 2300; // 천장/벽 높이 (임시)
+
+// ── 벽 (중심선) ──
+const exterior: P[][] = [
+  // 외곽 폐곡선
+  [
+    [0, 750], [4100, 750], [4100, 0], [8200, 0], [8200, 750], [11950, 750], [11950, 4350],
+    [12750, 4350], [12750, 5750], [14300, 5750], [14300, 8850], [8350, 8850], [8350, 9000],
+    [0, 9000], [0, 750],
+  ],
+];
+const interior: [P, P][] = [
+  [[1700, 750], [1700, 4350]], // 드레스룸 | 안방욕실·수납
+  [[1700, 1950], [3500, 1950]], // 수납 | 안방욕실
+  [[3500, 750], [3500, 4350]], // 안방욕실 | 벽체 수납
+  [[4100, 750], [4100, 9000]], // 안방 영역 | 주방·거실
+  [[0, 4350], [4100, 4350]], // 드레스룸·욕실 | 안방
+  [[0, 7750], [4100, 7750]], // 안방 | 발코니
+  [[1250, 7750], [1250, 9000]], // 실외기실 | 발코니
+  [[8200, 750], [8200, 4350]], // 주방 | 다용도·공용욕실
+  [[8200, 1950], [10450, 1950]], // 다용도 | 공용욕실·샤프트
+  [[10000, 1950], [10000, 4350]], // 공용욕실 | 샤프트
+  [[10450, 750], [10450, 4350]], // 샤프트 | 현관
+  [[8200, 4350], [10450, 4350]], // 공용욕실 | 복도
+  [[8350, 5750], [12750, 5750]], // 복도 | 작은방
+  [[8350, 5750], [8350, 8850]], // 거실 | 작은방1
+  [[11300, 5750], [11300, 8850]], // 작은방1 | 작은방2
+];
+const virtual: [P, P][] = [
+  [[4100, 4150], [8200, 4150]], // 주방 | 거실 (개방)
+  [[8350, 4350], [8350, 5750]], // 거실 | 복도 (개방)
+  [[10450, 4350], [11950, 4350]], // 현관 | 복도 (단차, 개방)
+];
+
+// ── 방 ──
+interface RoomDef { id: string; name: string; type: string; poly: P[] }
+const rect = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const roomsDef: RoomDef[] = [
+  { id: 'room_kitchen', name: '주방/식당', type: 'kitchen', poly: rect(4100, 0, 8200, 4150) },
+  {
+    id: 'room_living', name: '거실', type: 'living',
+    poly: [[4100, 4150], [8200, 4150], [8200, 4350], [8350, 4350], [8350, 9000], [4100, 9000]],
+  },
+  { id: 'room_hall', name: '복도', type: 'hallway', poly: rect(8350, 4350, 12750, 5750) },
+  { id: 'room_entrance', name: '현관', type: 'entrance', poly: rect(10450, 750, 11950, 4350) },
+  { id: 'room_bath', name: '공용 욕실', type: 'bathroom', poly: rect(8200, 1950, 10000, 4350) },
+  { id: 'room_utility2', name: '다용도실 (추정)', type: 'utility', poly: rect(8200, 750, 10450, 1950) },
+  { id: 'room_master', name: '안방', type: 'bedroom', poly: rect(0, 4350, 4100, 7750) },
+  { id: 'room_dress', name: '드레스룸', type: 'dressroom', poly: rect(0, 750, 1700, 4350) },
+  { id: 'room_master_bath', name: '안방 욕실', type: 'bathroom', poly: rect(1700, 1950, 3500, 4350) },
+  { id: 'room_storage1', name: '안방 수납 (추정)', type: 'storage', poly: rect(1700, 750, 3500, 1950) },
+  { id: 'room_balcony', name: '발코니', type: 'balcony', poly: rect(1250, 7750, 4100, 9000) },
+  { id: 'room_outdoor', name: '실외기실 (추정)', type: 'utility', poly: rect(0, 7750, 1250, 9000) },
+  { id: 'room_bed1', name: '작은방 1', type: 'bedroom', poly: rect(8350, 5750, 11300, 8850) },
+  { id: 'room_bed2', name: '작은방 2', type: 'bedroom', poly: rect(11300, 5750, 14300, 8850) },
+];
+
+// ── 개구부 (from = 경첩 쪽 모서리, toward = 문이 열리는 쪽의 한 점) ──
+interface OpeningDef {
+  name: string; type: 'door' | 'sliding' | 'window' | 'opening';
+  from: P; to: P; toward?: P; height?: number; sill?: number;
+}
+const openingsDef: OpeningDef[] = [
+  { name: '현관문', type: 'door', from: [11950, 2050], to: [11950, 3000], toward: [12400, 2500], height: 2100 },
+  { name: '안방 문', type: 'door', from: [4100, 4450], to: [4100, 5350], toward: [3600, 4900] },
+  { name: '드레스룸 입구', type: 'opening', from: [500, 4350], to: [1400, 4350] },
+  { name: '안방 욕실 문', type: 'door', from: [1800, 4350], to: [2500, 4350], toward: [2150, 3900] },
+  { name: '안방 수납 문', type: 'door', from: [1700, 1850], to: [1700, 1250], toward: [2100, 1550] },
+  { name: '발코니 미닫이문', type: 'sliding', from: [1500, 7750], to: [3800, 7750] },
+  { name: '실외기실 문', type: 'door', from: [1250, 7900], to: [1250, 8600], toward: [1700, 8250] },
+  { name: '다용도실 문', type: 'door', from: [8200, 1850], to: [8200, 1250], toward: [8600, 1550] },
+  { name: '공용 욕실 문', type: 'door', from: [8400, 4350], to: [9100, 4350], toward: [8750, 3900] },
+  { name: '작은방1 문', type: 'door', from: [8450, 5750], to: [9350, 5750], toward: [8900, 6200] },
+  { name: '작은방2 문', type: 'door', from: [11400, 5750], to: [12300, 5750], toward: [11850, 6200] },
+  // 창문
+  { name: '드레스룸 창', type: 'window', from: [600, 750], to: [1400, 750], sill: 900, height: 1200 },
+  { name: '안방 수납 창', type: 'window', from: [1900, 750], to: [3300, 750], sill: 900, height: 1200 },
+  { name: '주방 창', type: 'window', from: [5750, 0], to: [6900, 0], sill: 1000, height: 1000 },
+  { name: '다용도실 창', type: 'window', from: [8650, 750], to: [9900, 750], sill: 900, height: 1200 },
+  { name: '현관 창', type: 'window', from: [10900, 750], to: [11800, 750], sill: 1100, height: 900 },
+  { name: '실외기실 창', type: 'window', from: [200, 9000], to: [1000, 9000], sill: 300, height: 1800 },
+  { name: '발코니 창', type: 'window', from: [1450, 9000], to: [3550, 9000], sill: 300, height: 1800 },
+  { name: '거실 창', type: 'window', from: [4600, 9000], to: [7700, 9000], sill: 100, height: 2100 },
+  { name: '작은방1 창', type: 'window', from: [8850, 8850], to: [10800, 8850], sill: 900, height: 1200 },
+  { name: '작은방2 창', type: 'window', from: [11800, 8850], to: [13800, 8850], sill: 900, height: 1200 },
+];
+
+// ── 고정 설비 (x0,y0,x1,y1 범위) ──
+interface FixtureDef { name: string; type: string; r: [number, number, number, number]; z?: number; h: number; color: string }
+const fixturesDef: FixtureDef[] = [
+  { name: '드레스룸 붙박이장', type: 'closet', r: [100, 850, 550, 4300], h: 2300, color: '#d8cdb9' },
+  { name: '벽체 수납 (추정)', type: 'closet', r: [3550, 800, 4050, 3950], h: 2300, color: '#d8cdb9' },
+  { name: '기둥 (추정)', type: 'column', r: [3550, 3950, 4050, 4300], h: 2300, color: '#9a9a9a' },
+  { name: '안방 욕실 샤프트', type: 'pipe', r: [3000, 2000, 3450, 2850], h: 2300, color: '#a7a7a7' },
+  { name: '공용 욕실 샤프트', type: 'pipe', r: [10050, 2000, 10400, 2850], h: 2300, color: '#a7a7a7' },
+  { name: '주방 샤프트', type: 'pipe', r: [4150, 100, 4850, 750], h: 2300, color: '#a7a7a7' },
+  { name: '주방 싱크대', type: 'counter', r: [4850, 100, 8150, 700], h: 850, color: '#e8e2d6' },
+  { name: '아일랜드/식탁 (평면도 표기)', type: 'counter', r: [5500, 1950, 6100, 2900], h: 900, color: '#e8e2d6' },
+  { name: '주방 붙박이장', type: 'closet', r: [7650, 2000, 8150, 4100], h: 2300, color: '#e8e2d6' },
+  { name: '신발장', type: 'closet', r: [10500, 850, 11900, 1250], h: 2300, color: '#d8cdb9' },
+  { name: '작은방2 붙박이장', type: 'closet', r: [12800, 5800, 14250, 6450], h: 2300, color: '#d8cdb9' },
+];
+
+// ───────────────────── 빌드 ─────────────────────
+const key = (p: P) => `${Math.round(p[0])},${Math.round(p[1])}`;
+const vertexIds = new Map<string, string>();
+const vertices: { id: string; x: number; y: number }[] = [];
+const vid = (p: P) => {
+  const k = key(p);
+  let id = vertexIds.get(k);
+  if (!id) {
+    id = `v${vertices.length + 1}`;
+    vertexIds.set(k, id);
+    vertices.push({ id, x: p[0], y: p[1] });
+  }
+  return id;
+};
+
+type Seg = { a: P; b: P; kind: 'exterior' | 'interior' | 'virtual' };
+const segs: Seg[] = [];
+for (const loop of exterior) for (let i = 0; i < loop.length - 1; i++) segs.push({ a: loop[i], b: loop[i + 1], kind: 'exterior' });
+for (const [a, b] of interior) segs.push({ a, b, kind: 'interior' });
+for (const [a, b] of virtual) segs.push({ a, b, kind: 'virtual' });
+
+// 모든 점 등록
+for (const s of segs) { vid(s.a); vid(s.b); }
+for (const r of roomsDef) r.poly.forEach(vid);
+
+const onSegInterior = (p: P, a: P, b: P) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const L2 = dx * dx + dy * dy;
+  const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2;
+  if (t <= 1e-6 || t >= 1 - 1e-6) return -1;
+  const cx = a[0] + t * dx, cy = a[1] + t * dy;
+  return Math.hypot(p[0] - cx, p[1] - cy) < 0.5 ? t : -1;
+};
+
+// 벽 분할 (T 접합)
+const walls: Record<string, unknown>[] = [];
+const wallSegs: { id: string; a: P; b: P }[] = [];
+for (const s of segs) {
+  const pts: { t: number; p: P }[] = [{ t: 0, p: s.a }, { t: 1, p: s.b }];
+  for (const vx of vertices) {
+    const t = onSegInterior([vx.x, vx.y], s.a, s.b);
+    if (t > 0) pts.push({ t, p: [vx.x, vx.y] });
+  }
+  pts.sort((x, y) => x.t - y.t);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i].p, b = pts[i + 1].p;
+    const aId = vid(a), bId = vid(b);
+    if (wallSegs.some((w) => (w.a === a && w.b === b) || (key(w.a) === key(b) && key(w.b) === key(a)) || (key(w.a) === key(a) && key(w.b) === key(b)))) continue;
+    const id = `w${walls.length + 1}`;
+    const L = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]));
+    const t = s.kind === 'exterior' ? EXT : s.kind === 'interior' ? INT : 0;
+    walls.push({ id, a: aId, b: bId, kind: s.kind, thickness: M(t), height: M(H), length: M(L) });
+    wallSegs.push({ id, a, b });
+  }
+}
+
+// 방 폴리곤에 경계 위 꼭짓점 삽입
+const rooms = roomsDef.map((r) => {
+  const ids: string[] = [];
+  for (let i = 0; i < r.poly.length; i++) {
+    const a = r.poly[i], b = r.poly[(i + 1) % r.poly.length];
+    ids.push(vid(a));
+    const mids = vertices
+      .map((vx) => ({ vx, t: onSegInterior([vx.x, vx.y], a, b) }))
+      .filter((x) => x.t > 0)
+      .sort((x, y) => x.t - y.t);
+    for (const mm of mids) ids.push(mm.vx.id);
+  }
+  return {
+    id: r.id, name: r.name, type: r.type, vertexIds: ids,
+    ceilingHeight: M(H),
+    trayCeiling: { enabled: false, height: M(2400, 'unmeasured'), inset: 400 },
+    innerWidth: M(0, 'unmeasured'),
+    innerDepth: M(0, 'unmeasured'),
+    measuredArea: M(0, 'unmeasured'),
+  };
+});
+
+// 개구부 → 벽 찾기
+const openings = openingsDef.map((o, i) => {
+  const ws = wallSegs.find((w) => {
+    const ta = onSegInterior(o.from, w.a, w.b);
+    const tb = onSegInterior(o.to, w.a, w.b);
+    return ta > 0 && tb > 0;
+  });
+  if (!ws) throw new Error(`개구부 "${o.name}" 가 놓일 벽을 찾지 못함`);
+  const dx = ws.b[0] - ws.a[0], dy = ws.b[1] - ws.a[1];
+  const L = Math.hypot(dx, dy);
+  const ux = dx / L, uy = dy / L;
+  const tf = (o.from[0] - ws.a[0]) * ux + (o.from[1] - ws.a[1]) * uy;
+  const tt = (o.to[0] - ws.a[0]) * ux + (o.to[1] - ws.a[1]) * uy;
+  const offset = Math.min(tf, tt);
+  const width = Math.abs(tt - tf);
+  const hinge = tf <= tt ? 'start' : 'end';
+  let side: 1 | -1 = 1;
+  if (o.toward) {
+    const nx = -uy, ny = ux; // +90° 법선
+    const mx = (o.from[0] + o.to[0]) / 2, my = (o.from[1] + o.to[1]) / 2;
+    side = (o.toward[0] - mx) * nx + (o.toward[1] - my) * ny >= 0 ? 1 : -1;
+  }
+  const isWin = o.type === 'window';
+  return {
+    id: `op${i + 1}`, type: o.type, wallId: ws.id, name: o.name,
+    offset: M(Math.round(offset)), width: M(Math.round(width)),
+    height: M(o.height ?? (isWin ? 1200 : 2100)), sill: M(o.sill ?? (isWin ? 900 : 0)),
+    hinge, side,
+  };
+});
+
+const fixtures = fixturesDef.map((f, i) => ({
+  id: `fx${i + 1}`, type: f.type, name: f.name,
+  x: (f.r[0] + f.r[2]) / 2, y: (f.r[1] + f.r[3]) / 2, z: f.z ?? 0,
+  w: f.r[2] - f.r[0], d: f.r[3] - f.r[1], h: f.h, rotation: 0, color: f.color, status: 'estimated',
+}));
+
+const SCALE = 23; // mm/px
+const project = {
+  schemaVersion: 1,
+  id: 'prj_default',
+  info: {
+    name: '망포동 726 104동',
+    address: '망포동 726 104동',
+    memo: '평면도 이미지 비율 기반 추정 구조 (약 23mm/px). 모든 치수는 추정값이며 실측 후 수정 필요.',
+    createdAt: '2026-12-13T00:00:00.000Z',
+    updatedAt: '2026-12-13T00:00:00.000Z',
+  },
+  units: 'mm',
+  defaultCeilingHeight: M(H),
+  vertices, walls, rooms, openings, fixtures,
+  scenarios: [
+    { id: 'sc_a', name: 'A안', furniture: [] },
+    { id: 'sc_b', name: 'B안', furniture: [] },
+  ],
+  activeScenarioId: 'sc_a',
+  referenceImage: {
+    src: 'assets/floorplan.png',
+    x: -5 * SCALE, y: -50 * SCALE, width: 648 * SCALE, height: 462 * SCALE,
+    opacity: 0.35, visible: false,
+  },
+  settings: {
+    theme: 'system', gridSize: 500, showGrid: true, snapGrid: true, snapStep: 50, snapWall: true,
+    showDimensions: true, showFurniture: true, showCeiling: false, showWalls: true,
+    wallDisplayHeight: null, wallOpacity: 1, clearanceMin: 600,
+  },
+};
+
+const out = resolve(dirname(fileURLToPath(import.meta.url)), '../src/data/default-project.json');
+writeFileSync(out, JSON.stringify(project, null, 2) + '\n');
+console.log(`생성: ${out}\n꼭짓점 ${vertices.length}, 벽 ${walls.length}, 방 ${rooms.length}, 개구부 ${openings.length}, 설비 ${fixtures.length}`);

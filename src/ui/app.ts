@@ -1,0 +1,806 @@
+/** 앱 셸: 레이아웃, 상단 바, 모바일 하단 바, 설정/프로젝트 메뉴, 자동 저장, 단축키 */
+import { type Issue, structureIssues } from '../core/constraints';
+import { type Vec2 } from '../core/geometry';
+import { activeFurniture, cloneProject, createEmptyProject, type Project, type ThemeSetting } from '../core/project';
+import { type ChangeKind, Store } from '../core/store';
+import defaultProjectJson from '../data/default-project.json';
+import { Interaction2D } from '../editors/interaction2d';
+import { duplicateFurniture } from '../models/furniture';
+import { Renderer2D } from '../renderers/renderer2d';
+import type { CameraPreset, Renderer3D } from '../renderers/renderer3d';
+import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
+import { duplicateProject, type StorageAdapter } from '../storage/storage';
+import { assertProject } from '../storage/validate';
+import { validatePlacement, type ValidationResult } from '../validation/placement';
+import { alertDialog, confirmDialog, toast } from './dialogs';
+import { clear, debounce, h, icon, isNarrow, put } from './dom';
+import { button, checkbox, numInput, row, section, select } from './fields';
+import { Inspector } from './inspector';
+import { Sidebar } from './sidebar';
+
+export function loadDefaultProject(): Project {
+  return assertProject(cloneProject(defaultProjectJson as unknown as Project));
+}
+
+export class App {
+  readonly store: Store;
+  private r2d!: Renderer2D;
+  private i2d!: Interaction2D;
+  private r3d: Renderer3D | null = null;
+  private r3dLoading: Promise<Renderer3D | null> | null = null;
+  private webgl = true;
+  private inspector: Inspector;
+  private sidebar: Sidebar;
+  private validationCache: ValidationResult | null = null;
+  private structureCache: Issue[] | null = null;
+  private saveState: 'saved' | 'saving' | 'error' = 'saved';
+
+  // DOM
+  private root: HTMLElement;
+  private stage!: HTMLElement;
+  private stage2d!: HTMLElement;
+  private stage3d!: HTMLElement;
+  private topbar!: HTMLElement;
+  private bottombar!: HTMLElement;
+  private toolbar3d!: HTMLElement;
+  private panelHost!: HTMLElement;
+  private saveIndicator!: HTMLElement;
+  private undoBtn!: HTMLButtonElement;
+  private redoBtn!: HTMLButtonElement;
+  private uiRaf = 0;
+
+  private readonly autosave = debounce(() => this.saveNow(), 600);
+
+  constructor(
+    mount: HTMLElement,
+    private readonly storage: StorageAdapter,
+    private readonly persistent: boolean,
+    initial: Project,
+  ) {
+    this.store = new Store(initial);
+    this.root = mount;
+    const ctx = {
+      store: this.store,
+      validation: () => this.validation(),
+      structureIssues: () => this.structureIssues(),
+      focusRoom: (id: string | null) => this.focusRoom(id),
+      zoomTo: (a: number, b: number, c: number, d: number) => {
+        this.setView('2d');
+        this.r2d.fitBox(a, b, c, d);
+      },
+      viewCenter: () => this.viewCenter(),
+      closePanels: () => {
+        if (isNarrow()) this.store.setUI({ panel: 'none' });
+      },
+    };
+    this.inspector = new Inspector(ctx);
+    this.sidebar = new Sidebar(ctx);
+    this.build();
+    this.applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
+    this.store.on((k) => this.onChange(k));
+    this.bindKeys();
+    window.addEventListener('beforeunload', () => this.autosave.flush());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.autosave.flush();
+    });
+    this.refreshAll();
+    this.storage.setLastOpenedId(initial.id);
+    if (!this.persistent) toast('이 브라우저에서는 저장소를 사용할 수 없어 새로고침 시 데이터가 사라집니다. JSON으로 내보내세요.', 6000);
+  }
+
+  // ───────────── 레이아웃 ─────────────
+  private build(): void {
+    this.saveIndicator = h('span', { class: 'save-ind', title: '자동 저장 상태' });
+    this.undoBtn = button(icon('undo'), () => this.store.undo(), { class: 'icon-btn', title: '실행 취소 (Ctrl+Z)' });
+    this.redoBtn = button(icon('redo'), () => this.store.redo(), { class: 'icon-btn', title: '다시 실행 (Ctrl+Shift+Z)' });
+    this.topbar = h('header', { class: 'topbar' });
+    this.stage2d = h('div', { class: 'stage-2d' });
+    this.stage3d = h('div', { class: 'stage-3d', hidden: true });
+    this.toolbar3d = h('div', { class: 'toolbar-3d', hidden: true });
+    this.stage = h('main', { class: 'stage' }, this.stage2d, this.stage3d, this.toolbar3d);
+    this.bottombar = h('footer', { class: 'bottombar' });
+    this.panelHost = h('div', { class: 'panel-host' });
+    this.root.append(
+      h('div', { class: 'app' }, this.topbar, this.sidebar.el, this.stage, this.inspector.el, this.bottombar),
+      this.panelHost,
+    );
+    this.r2d = new Renderer2D(this.stage2d, this.store);
+    this.i2d = new Interaction2D(this.r2d, this.store);
+  }
+
+  private renderTopbar(): void {
+    const ui = this.store.ui;
+    const p = this.store.project;
+    clear(this.topbar);
+    const viewSeg = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': '보기 전환' },
+      button('2D', () => this.setView('2d'), { class: `seg-btn${ui.view === '2d' ? ' active' : ''}` }),
+      button('3D', () => this.setView('3d'), { class: `seg-btn${ui.view === '3d' ? ' active' : ''}`, disabled: !this.webgl, title: this.webgl ? '' : 'WebGL을 사용할 수 없어 3D 보기를 지원하지 않습니다' }),
+    );
+    const modeSeg = h(
+      'div',
+      { class: 'seg', role: 'group', 'aria-label': '조작 모드' },
+      button(h('span', null, icon('eye', 18), h('span', { class: 'lbl' }, ' 보기')), () => this.store.setUI({ mode: 'view', tool: 'select' }), {
+        class: `seg-btn${ui.mode === 'view' ? ' active' : ''}`,
+        title: '보기 모드: 화면만 이동/회전 (가구가 움직이지 않음)',
+      }),
+      button(h('span', null, icon('edit', 18), h('span', { class: 'lbl' }, ' 편집')), () => this.store.setUI({ mode: 'edit' }), {
+        class: `seg-btn${ui.mode === 'edit' ? ' active' : ''}`,
+        title: '편집 모드: 가구를 끌어서 이동',
+      }),
+    );
+    this.topbar.append(
+      h('div', { class: 'brand' }, h('strong', null, 'HomePlan 3D'), h('span', { class: 'proj-name', title: p.info.name }, p.info.name)),
+      this.saveIndicator,
+      h('div', { class: 'top-actions' }, this.undoBtn, this.redoBtn),
+      viewSeg,
+      modeSeg,
+      h(
+        'div',
+        { class: 'top-right' },
+        button(h('span', null, 'JSON 저장'), () => exportProjectFile(this.store.project), { class: 'btn desk-only', title: 'JSON 파일로 내보내기 (백업)' }),
+        button(icon('menu'), () => this.togglePanel('settings'), { class: 'icon-btn', title: '메뉴 · 설정' }),
+      ),
+    );
+    this.updateUndo();
+    this.updateSaveIndicator();
+  }
+
+  private renderBottombar(): void {
+    const ui = this.store.ui;
+    clear(this.bottombar);
+    const b = (ic: string, label: string, onClick: () => void, active = false, title = '') =>
+      button(h('span', { class: 'bb' }, icon(ic, 22), h('span', null, label)), onClick, { class: `bb-btn${active ? ' active' : ''}`, title });
+    this.bottombar.append(
+      b('list', '목록', () => this.togglePanel('list'), ui.panel === 'list'),
+      b('plus', '가구 추가', () => this.togglePanel('add'), ui.panel === 'add'),
+      b('ruler', '측정', () => this.setTool(ui.tool === 'measure' ? 'select' : 'measure'), ui.tool === 'measure'),
+      b(ui.mode === 'edit' ? 'edit' : 'eye', ui.mode === 'edit' ? '편집 중' : '보기 중', () => this.store.setUI({ mode: ui.mode === 'edit' ? 'view' : 'edit', tool: 'select' }), ui.mode === 'edit'),
+      b('fit', '전체', () => this.fitAll()),
+    );
+  }
+
+  /** 2D 위의 떠 있는 도구 상자 (데스크톱/모바일 공통) */
+  private renderFloatingTools(): void {
+    let box = this.stage.querySelector('.float-tools') as HTMLElement | null;
+    if (!box) {
+      box = h('div', { class: 'float-tools' });
+      this.stage.append(box);
+    }
+    clear(box);
+    const ui = this.store.ui;
+    const p = this.store.project;
+    if (ui.view !== '2d') {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const tb = (ic: string, title: string, active: boolean, fn: () => void, disabled = false) =>
+      button(icon(ic, 20), fn, { class: `icon-btn tool${active ? ' active' : ''}`, title, disabled });
+    put(
+      box,
+      tb('cursor', '선택', ui.tool === 'select', () => this.setTool('select')),
+      tb('ruler', '거리 측정 (M)', ui.tool === 'measure', () => this.setTool(ui.tool === 'measure' ? 'select' : 'measure')),
+      tb('wall', '벽 그리기 (구조 편집)', ui.tool === 'wall', () => this.setTool(ui.tool === 'wall' ? 'select' : 'wall'), ui.mode !== 'edit'),
+      tb('layers', '구조(꼭짓점) 편집', ui.structureEdit, () => this.store.setUI({ structureEdit: !ui.structureEdit, mode: 'edit' })),
+      tb('fit', '전체 보기 (F)', false, () => this.fitAll()),
+      button('#', () => this.store.commit('격자 표시', (pp) => (pp.settings.showGrid = !pp.settings.showGrid)), {
+        class: `icon-btn tool${p.settings.showGrid ? ' active' : ''}`,
+        title: '격자 표시',
+      }),
+      p.referenceImage
+        ? button('도', () => this.store.commit('평면도 오버레이', (pp) => pp.referenceImage && (pp.referenceImage.visible = !pp.referenceImage.visible)), {
+            class: `icon-btn tool${p.referenceImage.visible ? ' active' : ''}`,
+            title: '원본 평면도 겹쳐 보기',
+          })
+        : null,
+    );
+    const hint =
+      ui.tool === 'measure'
+        ? '두 지점을 차례로 탭하면 거리를 표시합니다'
+        : ui.tool === 'wall'
+          ? '시작점과 끝점을 탭해 벽을 추가 (연속). Esc로 종료'
+          : ui.structureEdit
+            ? '구조 편집: 벽/방 선택 후 꼭짓점을 끌어 이동'
+            : '';
+    let hintEl = this.stage.querySelector('.tool-hint') as HTMLElement | null;
+    if (!hintEl) {
+      hintEl = h('div', { class: 'tool-hint' });
+      this.stage.append(hintEl);
+    }
+    hintEl.textContent = hint;
+    hintEl.hidden = !hint || ui.view !== '2d';
+  }
+
+  private tb3dOpen = !isNarrow();
+
+  private render3DToolbar(): void {
+    const t = this.toolbar3d;
+    clear(t);
+    const ui = this.store.ui;
+    t.hidden = ui.view !== '3d';
+    if (ui.view !== '3d' || !this.r3d) return;
+    const r3 = this.r3d;
+    const s = this.store.project.settings;
+    const preset = (k: CameraPreset, label: string) => button(label, () => r3.setPreset(k), { class: 'chip' });
+    put(
+      t,
+      h('div', { class: 'chip-row' }, preset('aerial', '조감'), preset('top', '상단'), preset('front', '정면'), preset('side', '측면'),
+        button(r3.projection === 'perspective' ? '원근' : '직교', () => {
+          r3.setProjection(r3.projection === 'perspective' ? 'orthographic' : 'perspective');
+          this.render3DToolbar();
+        }, { class: 'chip', title: '원근/직교 투영 전환' }),
+        button(this.tb3dOpen ? '옵션 ▴' : '옵션 ▾', () => {
+          this.tb3dOpen = !this.tb3dOpen;
+          this.render3DToolbar();
+        }, { class: 'chip' })),
+      !this.tb3dOpen ? null : h(
+        'div',
+        { class: 'chip-row' },
+        checkbox(s.showWalls, (v) => this.store.commit('벽 표시', (p) => (p.settings.showWalls = v)), '벽'),
+        checkbox(s.showCeiling, (v) => this.store.commit('천장 표시', (p) => (p.settings.showCeiling = v)), '천장'),
+        checkbox(s.showFurniture, (v) => this.store.commit('가구 표시', (p) => (p.settings.showFurniture = v)), '가구'),
+        ui.focusRoomId ? button('방 집중 해제', () => this.focusRoom(null), { class: 'chip active' }) : null,
+      ),
+      !this.tb3dOpen ? null : h(
+        'div',
+        { class: 'chip-row' },
+        h('label', { class: 'range' }, '벽 높이', this.range(s.wallDisplayHeight ?? 2300, 100, 3000, 50, (v) => this.store.commit('벽 표시 높이', (p) => (p.settings.wallDisplayHeight = v >= 3000 ? null : v)))),
+        h('label', { class: 'range' }, '투명도', this.range(s.wallOpacity * 100, 10, 100, 5, (v) => this.store.commit('벽 투명도', (p) => (p.settings.wallOpacity = v / 100)))),
+      ),
+    );
+  }
+
+  private range(value: number, min: number, max: number, step: number, onChange: (v: number) => void): HTMLInputElement {
+    const r = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) }) as HTMLInputElement;
+    r.addEventListener('change', () => onChange(Number(r.value)));
+    return r;
+  }
+
+  // ───────────── 패널 (메뉴/목록/가구추가) ─────────────
+  private togglePanel(panel: 'list' | 'add' | 'settings'): void {
+    this.store.setUI({ panel: this.store.ui.panel === panel ? 'none' : panel });
+  }
+
+  private renderPanel(): void {
+    const ui = this.store.ui;
+    clear(this.panelHost);
+    this.root.querySelector('.app')?.classList.toggle('show-list', ui.panel === 'list');
+    if (ui.panel === 'none' || ui.panel === 'list') return;
+    const close = () => this.store.setUI({ panel: 'none' });
+    const body = ui.panel === 'add' ? this.addPanel() : this.settingsPanel();
+    const title = ui.panel === 'add' ? '가구 추가' : '메뉴 · 설정';
+    this.panelHost.append(
+      h(
+        'div',
+        { class: 'panel-overlay', onclick: (e: Event) => e.target === e.currentTarget && close() },
+        h('div', { class: `panel panel-${ui.panel}`, role: 'dialog', 'aria-label': title }, h('div', { class: 'panel-head' }, h('h2', null, title), button(icon('close'), close, { class: 'icon-btn', title: '닫기' })), body),
+      ),
+    );
+  }
+
+  private addPanel(): HTMLElement {
+    return h('div', { class: 'panel-body' }, h('p', { class: 'muted small' }, '현재 화면 가운데에 추가됩니다. 추가 후 끌어서 옮기거나 숫자로 위치를 입력하세요.'), this.sidebar.presetGrid());
+  }
+
+  private settingsPanel(): HTMLElement {
+    const p = this.store.project;
+    const s = p.settings;
+    const set = (label: string, fn: (p: Project) => void) => this.store.commit(label, fn);
+    const list = this.storage.list();
+    const img = p.referenceImage;
+    return h(
+      'div',
+      { class: 'panel-body' },
+      section(
+        '프로젝트',
+        h(
+          'div',
+          { class: 'btn-row wrap' },
+          button('JSON 내보내기', () => exportProjectFile(this.store.project)),
+          button('JSON 불러오기', () => this.importJson()),
+          button('프로젝트 복제', () => this.duplicateCurrent()),
+          button('평면도 PNG 저장', () => this.exportPng()),
+          button('3D 화면 PNG 저장', () => this.export3dPng(), { disabled: !this.webgl }),
+        ),
+        list.length > 1
+          ? row(
+              '열기',
+              select(p.id, list.map((x) => [x.id, `${x.name} (${new Date(x.updatedAt).toLocaleDateString('ko-KR')})`] as [string, string]), (id) => this.openProject(id)),
+            )
+          : null,
+        h(
+          'div',
+          { class: 'btn-row wrap' },
+          button('새 프로젝트(평면도 기본 구조)', () => this.newProject(false)),
+          button('빈 프로젝트', () => this.newProject(true)),
+          button('현재 프로젝트 초기화', () => this.resetProject(), { class: 'btn danger' }),
+          list.length > 1 ? button('현재 프로젝트 삭제', () => this.deleteCurrent(), { class: 'btn danger' }) : null,
+        ),
+        h(
+          'p',
+          { class: 'notice' },
+          '⚠ 데이터는 이 기기·이 브라우저의 LocalStorage에만 자동 저장됩니다. 다른 기기(폰/PC)와 자동으로 공유되지 않으며, 브라우저 데이터 삭제 시 사라질 수 있습니다. 주기적으로 JSON 내보내기로 백업하고, 다른 기기에서는 JSON 불러오기로 옮기세요.',
+        ),
+      ),
+      section(
+        '화면',
+        row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
+        checkbox(s.showDimensions, (v) => set('치수 표시', (pp) => (pp.settings.showDimensions = v)), '치수·면적 표시'),
+        checkbox(s.showGrid, (v) => set('격자 표시', (pp) => (pp.settings.showGrid = v)), '격자 표시'),
+        row('격자 간격', numInput(s.gridSize, (v) => set('격자 간격', (pp) => (pp.settings.gridSize = v)), { unit: 'mm', min: 10 })),
+        checkbox(s.snapGrid, (v) => set('격자 스냅', (pp) => (pp.settings.snapGrid = v)), '격자 스냅'),
+        row('스냅 간격', numInput(s.snapStep, (v) => set('스냅 간격', (pp) => (pp.settings.snapStep = v)), { unit: 'mm', min: 1 })),
+        checkbox(s.snapWall, (v) => set('벽면 스냅', (pp) => (pp.settings.snapWall = v)), '벽면 스냅 (가구를 벽에 붙임)'),
+        row('최소 동선 여유', numInput(s.clearanceMin, (v) => set('동선 여유', (pp) => (pp.settings.clearanceMin = v)), { unit: 'mm', min: 0 })),
+      ),
+      img
+        ? section(
+            '원본 평면도 오버레이',
+            checkbox(img.visible, (v) => set('오버레이', (pp) => pp.referenceImage && (pp.referenceImage.visible = v)), '겹쳐 보기'),
+            h('label', { class: 'range' }, '투명도', this.range(img.opacity * 100, 5, 100, 5, (v) => set('오버레이 투명도', (pp) => pp.referenceImage && (pp.referenceImage.opacity = v / 100)))),
+            row('X', numInput(img.x, (v) => set('오버레이 위치', (pp) => pp.referenceImage && (pp.referenceImage.x = v)), { unit: 'mm' })),
+            row('Y', numInput(img.y, (v) => set('오버레이 위치', (pp) => pp.referenceImage && (pp.referenceImage.y = v)), { unit: 'mm' })),
+            row('가로 크기', numInput(img.width, (v) => set('오버레이 크기', (pp) => {
+              if (!pp.referenceImage) return;
+              const ratio = pp.referenceImage.height / pp.referenceImage.width;
+              pp.referenceImage.width = v;
+              pp.referenceImage.height = v * ratio;
+            }), { unit: 'mm', min: 100 })),
+            button('다른 평면도 이미지 사용', () => this.replaceImage()),
+            h('p', { class: 'muted small' }, '실측 구조와 맞지 않으면 위치/크기를 조정해 정합하세요 (비율 유지).'),
+          )
+        : section('원본 평면도 오버레이', button('평면도 이미지 불러오기', () => this.replaceImage())),
+      section(
+        '도움말',
+        h(
+          'ul',
+          { class: 'help' },
+          h('li', null, '한 손가락/마우스 드래그: 화면 이동 (편집 모드에서 가구 위라면 가구 이동)'),
+          h('li', null, '두 손가락: 확대/축소·이동, 마우스 휠/트랙패드 핀치: 확대/축소'),
+          h('li', null, '3D: 한 손가락 회전, 두 손가락 확대·이동. 편집 모드에서만 가구를 끌 수 있습니다'),
+          h('li', null, '단축키: Ctrl+Z / Ctrl+Shift+Z, Delete 삭제, Ctrl+D 복제, R 회전, 방향키 10mm 이동(Shift 100mm), M 측정, F 전체 보기, Esc 선택 해제'),
+          h('li', null, 'Alt(Option) 키를 누른 채 끌면 스냅 없이 이동합니다'),
+        ),
+      ),
+    );
+  }
+
+  // ───────────── 상태 변화 처리 ─────────────
+  private onChange(kind: ChangeKind): void {
+    if (kind === 'project' || kind === 'replace') {
+      this.validationCache = null;
+      this.structureCache = null;
+      if (kind === 'replace') this.storage.setLastOpenedId(this.store.project.id);
+      this.saveState = 'saving';
+      this.autosave();
+      this.applyTheme();
+    }
+    this.r2d.validation = this.validation();
+    this.r2d.requestRender(true);
+    if (this.r3d && this.store.ui.view === '3d') {
+      this.r3d.validation = this.validation();
+      this.r3d.rebuild();
+    }
+    // 드래그 중에는 패널 재렌더 빈도를 낮춤
+    this.scheduleUI(kind);
+  }
+
+  private scheduleUI(_kind: ChangeKind): void {
+    if (this.uiRaf) return;
+    this.uiRaf = requestAnimationFrame(() => {
+      this.uiRaf = 0;
+      // 입력 중이던 필드 포커스 복원 (Tab 이동 등)
+      const active = document.activeElement as HTMLElement | null;
+      const fields = [...this.inspector.el.querySelectorAll('input,select,textarea,button')];
+      const idx = active && this.inspector.el.contains(active) ? fields.indexOf(active) : -1;
+      this.inspector.render();
+      if (idx >= 0) (this.inspector.el.querySelectorAll('input,select,textarea,button')[idx] as HTMLElement | undefined)?.focus();
+      this.sidebar.render();
+      this.renderTopbar();
+      this.renderBottombar();
+      this.renderFloatingTools();
+      this.render3DToolbar();
+      this.renderPanel();
+      this.updateSheet();
+    });
+  }
+
+  private refreshAll(): void {
+    this.onChange('replace');
+  }
+
+  private updateSheet(): void {
+    const has = !!this.store.selection;
+    this.inspector.el.classList.toggle('open', has && this.store.ui.sheetOpen);
+    this.root.querySelector('.app')?.classList.toggle('has-selection', has);
+  }
+
+  private updateUndo(): void {
+    const hst = this.store.history;
+    this.undoBtn.disabled = !hst.canUndo;
+    this.redoBtn.disabled = !hst.canRedo;
+    this.undoBtn.title = hst.canUndo ? `실행 취소: ${hst.undoLabel}` : '실행 취소';
+    this.redoBtn.title = hst.canRedo ? `다시 실행: ${hst.redoLabel}` : '다시 실행';
+  }
+
+  private updateSaveIndicator(): void {
+    const el = this.saveIndicator;
+    el.className = `save-ind ${this.saveState}`;
+    el.textContent = !this.persistent ? '저장 안 됨' : this.saveState === 'saved' ? '저장됨' : this.saveState === 'saving' ? '저장 중…' : '저장 실패';
+  }
+
+  private saveNow(): void {
+    try {
+      this.storage.save(this.store.project);
+      this.saveState = 'saved';
+    } catch (e) {
+      this.saveState = 'error';
+      console.error(e);
+      toast('자동 저장 실패: 저장 공간이 부족할 수 있습니다. JSON으로 내보내세요.', 5000);
+    }
+    this.updateSaveIndicator();
+  }
+
+  validation(): ValidationResult {
+    if (!this.validationCache) this.validationCache = validatePlacement(this.store.project);
+    return this.validationCache;
+  }
+
+  structureIssues(): Issue[] {
+    if (!this.structureCache) this.structureCache = structureIssues(this.store.project);
+    return this.structureCache;
+  }
+
+  private applyTheme(): void {
+    const t = this.store.project.settings.theme;
+    const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const want = dark ? 'dark' : 'light';
+    if (document.documentElement.dataset.theme !== want) {
+      document.documentElement.dataset.theme = want;
+      this.r3d?.applyTheme();
+    }
+  }
+
+  // ───────────── 보기 / 도구 ─────────────
+  async setView(view: '2d' | '3d'): Promise<void> {
+    if (view === '3d' && !this.webgl) return;
+    this.store.setUI({ view, tool: 'select' });
+    this.i2d.resetTool();
+    this.stage2d.hidden = view !== '2d';
+    this.stage3d.hidden = view !== '3d';
+    if (view === '3d') {
+      const r3 = await this.ensure3D();
+      if (r3 && this.store.ui.view === '3d') {
+        r3.validation = this.validation();
+        r3.setActive(true);
+        r3.rebuild();
+        this.render3DToolbar();
+      }
+    } else {
+      this.r3d?.setActive(false);
+      this.r2d.requestRender(true);
+    }
+  }
+
+  private async ensure3D(): Promise<Renderer3D | null> {
+    if (this.r3d) return this.r3d;
+    if (!this.r3dLoading) {
+      this.stage3d.append(h('div', { class: 'loading' }, '3D 불러오는 중…'));
+      this.r3dLoading = import('../renderers/renderer3d')
+        .then((mod) => {
+          if (!mod.webglAvailable()) throw new Error('WebGL 사용 불가');
+          clear(this.stage3d);
+          this.r3d = new mod.Renderer3D(this.stage3d, this.store);
+          return this.r3d;
+        })
+        .catch(async (e) => {
+          console.error(e);
+          this.webgl = false;
+          clear(this.stage3d);
+          await alertDialog('3D 보기 사용 불가', `이 기기/브라우저에서 3D(WebGL)를 사용할 수 없습니다. 2D 평면도는 계속 사용할 수 있습니다.\n(${(e as Error).message})`);
+          this.setView('2d');
+          return null;
+        });
+    }
+    return this.r3dLoading;
+  }
+
+  private setTool(tool: 'select' | 'measure' | 'wall'): void {
+    if (tool !== 'select' && this.store.ui.view !== '2d') this.setView('2d');
+    if (tool === 'wall') this.store.setUI({ mode: 'edit' });
+    this.i2d.resetTool();
+    this.store.setUI({ tool });
+  }
+
+  private fitAll(): void {
+    if (this.store.ui.view === '2d') this.r2d.fit();
+    else this.r3d?.setPreset('aerial');
+  }
+
+  private focusRoom(id: string | null): void {
+    this.store.setUI({ focusRoomId: id });
+    if (id) {
+      this.setView('3d').then(() => this.r3d?.focusRoom(id));
+    } else {
+      this.r3d?.focusRoom(null);
+    }
+  }
+
+  private viewCenter(): Vec2 {
+    const r = this.r2d.svg.getBoundingClientRect();
+    if (r.width > 1 && this.store.ui.view === '2d') return this.r2d.screenToWorld(r.left + r.width / 2, r.top + r.height / 2);
+    const sel = this.store.selection;
+    if (sel?.kind === 'room') {
+      const room = this.store.project.rooms.find((x) => x.id === sel.id);
+      const vs = room?.vertexIds.map((id) => this.store.project.vertices.find((v) => v.id === id)!).filter(Boolean) ?? [];
+      if (vs.length) return { x: vs.reduce((s, v) => s + v.x, 0) / vs.length, y: vs.reduce((s, v) => s + v.y, 0) / vs.length };
+    }
+    const vs = this.store.project.vertices;
+    if (!vs.length) return { x: 0, y: 0 };
+    return { x: vs.reduce((s, v) => s + v.x, 0) / vs.length, y: vs.reduce((s, v) => s + v.y, 0) / vs.length };
+  }
+
+  // ───────────── 프로젝트 작업 ─────────────
+  private async importJson(): Promise<void> {
+    try {
+      const p = await pickProjectFile();
+      if (!p) return;
+      const exists = this.storage.list().some((x) => x.id === p.id);
+      if (exists && !(await confirmDialog('불러오기', `같은 ID의 프로젝트 "${p.info.name}"가 이미 있습니다. 덮어쓸까요?\n(취소하면 아무것도 바뀌지 않습니다)`, '덮어쓰기', true))) return;
+      this.autosave.flush();
+      this.storage.save(p);
+      this.store.replaceProject(p);
+      this.store.setUI({ panel: 'none' });
+      this.r2d.fit();
+      toast(`"${p.info.name}" 불러옴`);
+    } catch (e) {
+      await alertDialog('불러오기 실패', (e as Error).message);
+    }
+  }
+
+  private duplicateCurrent(): void {
+    this.autosave.flush();
+    const c = duplicateProject(this.store.project);
+    this.storage.save(c);
+    this.store.replaceProject(c);
+    toast('프로젝트를 복제해 열었습니다');
+  }
+
+  private async newProject(empty: boolean): Promise<void> {
+    this.autosave.flush();
+    const p = empty ? createEmptyProject() : duplicateProject(loadDefaultProject());
+    if (!empty) p.info.name = loadDefaultProject().info.name;
+    this.storage.save(p);
+    this.store.replaceProject(p);
+    this.store.setUI({ panel: 'none' });
+    this.r2d.fit();
+  }
+
+  private async resetProject(): Promise<void> {
+    if (!(await confirmDialog('프로젝트 초기화', '현재 프로젝트를 평면도 기본 구조로 되돌립니다. 입력한 실측값과 가구가 모두 사라집니다.\n먼저 JSON으로 백업하는 것을 권장합니다.', '초기화', true))) return;
+    const d = loadDefaultProject();
+    d.id = this.store.project.id;
+    d.info.createdAt = this.store.project.info.createdAt;
+    this.store.replaceProject(d);
+    this.saveNow();
+    this.store.setUI({ panel: 'none' });
+    this.r2d.fit();
+  }
+
+  private async deleteCurrent(): Promise<void> {
+    const p = this.store.project;
+    if (!(await confirmDialog('프로젝트 삭제', `"${p.info.name}"를 이 브라우저에서 삭제할까요?`, '삭제', true))) return;
+    this.autosave.flush();
+    this.storage.remove(p.id);
+    const next = this.storage.list()[0];
+    const np = next ? this.storage.load(next.id) : null;
+    this.store.replaceProject(np ?? loadDefaultProject());
+    this.store.setUI({ panel: 'none' });
+    this.r2d.fit();
+  }
+
+  private openProject(id: string): void {
+    this.autosave.flush();
+    try {
+      const p = this.storage.load(id);
+      if (p) {
+        this.store.replaceProject(p);
+        this.store.setUI({ panel: 'none' });
+        this.r2d.fit();
+      }
+    } catch (e) {
+      alertDialog('열기 실패', (e as Error).message);
+    }
+  }
+
+  private replaceImage(): void {
+    const input = h('input', { type: 'file', accept: 'image/*' }) as HTMLInputElement;
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 2_500_000) {
+        alertDialog('이미지가 큽니다', 'LocalStorage 용량(약 5MB) 때문에 2.5MB 이하 이미지만 사용할 수 있습니다. 크기를 줄여서 다시 시도하세요.');
+        return;
+      }
+      const fr = new FileReader();
+      fr.onload = () => {
+        const src = String(fr.result);
+        const im = new Image();
+        im.onload = () => {
+          const p = this.store.project;
+          const pts = p.vertices;
+          const width = pts.length ? Math.max(...pts.map((v) => v.x)) - Math.min(...pts.map((v) => v.x)) : 12000;
+          this.store.commit('평면도 이미지 변경', (pp) => {
+            pp.referenceImage = {
+              src,
+              x: pts.length ? Math.min(...pts.map((v) => v.x)) : 0,
+              y: pts.length ? Math.min(...pts.map((v) => v.y)) : 0,
+              width,
+              height: (width * im.height) / im.width,
+              opacity: 0.4,
+              visible: true,
+            };
+          });
+        };
+        im.src = src;
+      };
+      fr.readAsDataURL(file);
+    };
+    input.click();
+  }
+
+  /** 2D 평면도 PNG 내보내기 (참조 이미지는 제외) */
+  private async exportPng(): Promise<void> {
+    const svg = this.r2d.svg.cloneNode(true) as SVGSVGElement;
+    svg.querySelector('.l-image')?.remove();
+    svg.querySelector('.l-tools')?.remove();
+    const vb = this.fullViewBox();
+    svg.setAttribute('viewBox', vb.join(' '));
+    const W = 2400;
+    const H = Math.round((W * vb[3]) / vb[2]);
+    svg.setAttribute('width', String(W));
+    svg.setAttribute('height', String(H));
+    svg.style.setProperty('--u', String(vb[2] / W));
+    // 계산된 스타일을 인라인으로 (외부 CSS 미적용 대비)
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    style.textContent = collectPlanCss();
+    svg.prepend(style);
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-canvas').trim() || '#fff';
+    const xml = new XMLSerializer().serializeToString(svg);
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+    try {
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d')!;
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+      g.drawImage(img, 0, 0, W, H);
+      c.toBlob((b) => b && downloadBlob(b, `${safeFileName(this.store.project.info.name)}_평면도.png`), 'image/png');
+    } catch (e) {
+      alertDialog('PNG 저장 실패', (e as Error).message);
+    }
+  }
+
+  private export3dPng(): void {
+    if (!this.r3d) {
+      alertDialog('3D 화면 저장', '먼저 3D 보기로 전환하세요.');
+      return;
+    }
+    const url = this.r3d.snapshot();
+    fetch(url)
+      .then((r) => r.blob())
+      .then((b) => downloadBlob(b, `${safeFileName(this.store.project.info.name)}_3D.png`));
+  }
+
+  private fullViewBox(): [number, number, number, number] {
+    const vs = this.store.project.vertices;
+    if (!vs.length) return [0, 0, 10000, 8000];
+    const xs = vs.map((v) => v.x);
+    const ys = vs.map((v) => v.y);
+    const pad = 800;
+    return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + pad * 2, Math.max(...ys) - Math.min(...ys) + pad * 2];
+  }
+
+  // ───────────── 단축키 ─────────────
+  private bindKeys(): void {
+    window.addEventListener('keydown', (e) => {
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (document.querySelector('.modal-overlay')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const st = this.store;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) st.redo();
+        else st.undo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        st.redo();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        exportProjectFile(st.project);
+        return;
+      }
+      const sel = st.selection;
+      const f = sel?.kind === 'furniture' ? activeFurniture(st.project).find((x) => x.id === sel.id) : undefined;
+      if (e.key === 'Escape') {
+        if (st.ui.tool !== 'select') this.setTool('select');
+        else if (st.ui.panel !== 'none') st.setUI({ panel: 'none' });
+        else st.select(null);
+        return;
+      }
+      if (e.key.toLowerCase() === 'm' && !mod) return this.setTool(st.ui.tool === 'measure' ? 'select' : 'measure');
+      if (e.key.toLowerCase() === 'f' && !mod) return this.fitAll();
+      if (!f || st.ui.mode !== 'edit') return;
+      if (mod && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        const c = duplicateFurniture(f);
+        st.commit('가구 복제', (p) => activeFurniture(p).push(c));
+        st.select({ kind: 'furniture', id: c.id });
+        return;
+      }
+      if (f.locked) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        st.commit('가구 삭제', (p) => {
+          const sc = p.scenarios.find((x) => x.id === p.activeScenarioId)!;
+          sc.furniture = sc.furniture.filter((x) => x.id !== f.id);
+        });
+        st.select(null);
+        return;
+      }
+      if (e.key.toLowerCase() === 'r' && !mod) {
+        st.commit('가구 회전', (p) => {
+          const t2 = activeFurniture(p).find((x) => x.id === f.id);
+          if (t2) t2.rotation = (t2.rotation + (e.shiftKey ? 270 : 90)) % 360;
+        });
+        return;
+      }
+      const step = e.shiftKey ? 100 : 10;
+      const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const d = dirs[e.key];
+      if (d) {
+        e.preventDefault();
+        st.commit('가구 이동', (p) => {
+          const t2 = activeFurniture(p).find((x) => x.id === f.id);
+          if (t2) {
+            t2.x += d[0] * step;
+            t2.y += d[1] * step;
+          }
+        });
+      }
+    });
+  }
+}
+
+/** PNG 내보내기에 필요한 평면도 CSS 규칙 수집 (현재 테마 변수 포함) */
+function collectPlanCss(): string {
+  const rules: string[] = [];
+  const cs = getComputedStyle(document.documentElement);
+  const vars: string[] = [];
+  for (let i = 0; i < cs.length; i++) {
+    const name = cs[i];
+    if (name.startsWith('--')) vars.push(`${name}:${cs.getPropertyValue(name)}`);
+  }
+  rules.push(`svg{${vars.join(';')}}`);
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (rule.cssText.includes('.plan2d') || /\.(room|wall|opening|fixture|furn|grid|glass|door|dist|measure)/.test(rule.cssText)) rules.push(rule.cssText);
+      }
+    } catch {
+      /* cross-origin */
+    }
+  }
+  return rules.join('\n');
+}
