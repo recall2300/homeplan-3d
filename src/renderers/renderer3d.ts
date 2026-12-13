@@ -344,7 +344,7 @@ export class Renderer3D {
     this.labels = [];
   }
 
-  /** 콘센트·스위치·랜포트: 벽에 붙은 판 + 구멍/버튼 (얇은 쪽이 벽 방향) */
+  /** 콘센트·스위치·랜포트·벽 단자: 벽에 붙은 판 + 구멍/버튼 (얇은 쪽이 벽 방향) */
   private buildWallPlate(f: Fixture, dim: boolean): void {
     const T = THREE;
     const g = new T.Group();
@@ -355,15 +355,20 @@ export class Renderer3D {
     const thinX = f.w <= f.d;
     const thin = Math.max(8, Math.min(f.w, f.d));
     const long = Math.max(f.w, f.d);
-    const part = (mat: THREE.Material, along: number, h: number, depth: number, off: number, dz = 0) => {
-      const m = new T.Mesh(this.box, mat);
-      if (thinX) {
+    const part = (mat: THREE.Material, along: number, h: number, depth: number, off: number, dz = 0, round = false) => {
+      const m = new T.Mesh(round ? this.cyl : this.box, mat);
+      if (round) {
+        // 원기둥 축을 벽 법선 방향으로 (지름 along, 두께 depth)
+        if (thinX) m.rotation.z = Math.PI / 2;
+        else m.rotation.x = Math.PI / 2;
+        m.scale.set(along * MM, depth * MM, along * MM);
+      } else if (thinX) {
         m.scale.set(depth * MM, h * MM, along * MM);
-        m.position.set(0, dz * MM, off * MM);
       } else {
         m.scale.set(along * MM, h * MM, depth * MM);
-        m.position.set(off * MM, dz * MM, 0);
       }
+      if (thinX) m.position.set(0, dz * MM, off * MM);
+      else m.position.set(off * MM, dz * MM, 0);
       m.userData = ud;
       g.add(m);
       this.pickables.push(m);
@@ -371,21 +376,28 @@ export class Renderer3D {
     part(this.surface(f.color || '#e9e9e6', op, 0.4), long, f.h, thin, 0);
     // 앞뒤 양면에 표시 (벽 안쪽 면은 가려짐) — 구멍/버튼은 판보다 조금 더 두껍게
     if (f.type === 'outlet') {
+      // 국내 콘센트: 구마다 둥근 홈(지름 약 36mm) + 핀 구멍 2개
       const n = Math.max(1, Math.round(long / 75));
-      const hole = this.surface('#5b5b5b', op, 0.7);
+      const socket = this.surface('#d9d9d6', op, 0.5);
+      const pin = this.surface('#3a3a3a', op, 0.8);
       for (let i = 0; i < n; i++) {
         const off = (i - (n - 1) / 2) * (long / n);
-        part(hole, 34, 34, thin + 4, off);
+        part(socket, 36, 36, thin + 3, off, 0, true);
+        part(pin, 5, 5, thin + 5, off - 9, 0, true);
+        part(pin, 5, 5, thin + 5, off + 9, 0, true);
       }
     } else if (f.type === 'switch') {
-      const n = Math.max(1, Math.round(long / 60));
+      const n = Math.max(1, Math.round(long / 110));
       const btn = this.surface('#fbfbf9', op, 0.3);
       for (let i = 0; i < n; i++) {
         const off = (i - (n - 1) / 2) * (long / n);
         part(btn, long / n - 14, f.h - 30, thin + 6, off);
       }
+    } else if (f.type === 'lan') {
+      part(this.surface('#3a3a3a', op, 0.6), 16, 14, thin + 4, 0);
     } else {
-      part(this.surface('#3f6fb0', op, 0.6), 22, 18, thin + 4, 0);
+      // 에어컨 배관 단자 등: 테두리 판 + 어두운 안쪽
+      part(this.surface('#4a4a4a', op, 0.8), long - 40, f.h - 40, thin + 3, 0);
     }
     this.root.add(g);
   }
@@ -544,13 +556,18 @@ export class Renderer3D {
     }
 
     // 고정 설비
+    // 벽을 낮게 잘라 보는 중이면 그 높이 위의 설비는 숨기고, 키 큰 설비는 같은 높이로 자른다 (공중에 떠 보이지 않게)
+    const cutH = !walking && st.wallDisplayHeight != null ? st.wallDisplayHeight : Infinity;
     for (const f of p.fixtures) {
-      if (['outlet', 'lan', 'switch'].includes(f.type)) {
-        this.buildWallPlate(f, focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false);
+      if (f.z >= cutH - 1) continue;
+      const dim = focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false;
+      if (isWallPlate(f)) {
+        if (f.z + f.h > cutH) continue;
+        this.buildWallPlate(f, dim);
         continue;
       }
-      const dim = focusPoly ? !insidePoly(f.x, f.y, focusPoly) : false;
-      const mesh = this.addBox(this.surface(f.color, dim ? 0.15 : 1, 0.8), f.w * MM, f.h * MM, f.d * MM, f.x * MM, (f.z + f.h / 2) * MM, f.y * MM, -(f.rotation * Math.PI) / 180, { kind: 'fixture', id: f.id });
+      const h = Math.min(f.h, cutH - f.z);
+      const mesh = this.addBox(this.surface(f.color, dim ? 0.15 : 1, 0.8), f.w * MM, h * MM, f.d * MM, f.x * MM, (f.z + h / 2) * MM, f.y * MM, -(f.rotation * Math.PI) / 180, { kind: 'fixture', id: f.id });
       this.pickables.push(mesh);
     }
 
@@ -1116,3 +1133,8 @@ export function webglAvailable(): boolean {
   }
 }
 
+/** 벽에 붙는 얇은 판 형태 설비인지 (콘센트·스위치·랜포트, 얇고 작은 에어컨 단자 등) */
+function isWallPlate(f: Fixture): boolean {
+  if (f.type === 'outlet' || f.type === 'switch' || f.type === 'lan') return true;
+  return f.type === 'aircon' && Math.min(f.w, f.d) <= 60 && Math.max(f.w, f.d) <= 400 && f.h <= 400;
+}
