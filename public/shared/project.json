@@ -6,7 +6,7 @@
     "address": "망포동 726 104동",
     "memo": "평면도 이미지 비율 기반 추정 구조 (약 23mm/px). 모든 치수는 추정값이며 실측 후 수정 필요.",
     "createdAt": "2026-12-13T00:00:00.000Z",
-    "updatedAt": "2026-12-13T23:53:59.000Z"
+    "updatedAt": "2026-12-13T23:54:58.000Z"
   },
   "units": "mm",
   "defaultCeilingHeight": {
@@ -41,32 +41,32 @@
     },
     {
       "id": "v6",
-      "x": 11190,
+      "x": 11157.5,
       "y": 750
     },
     {
       "id": "v7",
-      "x": 11190,
+      "x": 11157.5,
       "y": 4350
     },
     {
       "id": "v8",
-      "x": 11990,
+      "x": 11917.5,
       "y": 4350
     },
     {
       "id": "v9",
-      "x": 11990,
+      "x": 11917.5,
       "y": 5795.1
     },
     {
       "id": "v10",
-      "x": 13540,
+      "x": 13390,
       "y": 5795.1
     },
     {
       "id": "v11",
-      "x": 13540,
+      "x": 13390,
       "y": 8515.1
     },
     {
@@ -356,7 +356,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1451,
+        "value": 1419,
         "status": "estimated"
       }
     },
@@ -392,7 +392,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 800,
+        "value": 760,
         "status": "estimated"
       }
     },
@@ -428,7 +428,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1550,
+        "value": 1473,
         "status": "estimated"
       }
     },
@@ -464,7 +464,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 3000,
+        "value": 2850,
         "status": "estimated"
       }
     },
@@ -1112,7 +1112,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1450,
+        "value": 1378,
         "status": "estimated"
       }
     },
@@ -1202,7 +1202,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1451,
+        "value": 1419,
         "status": "estimated"
       }
     }
@@ -1315,7 +1315,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 4130,
+        "value": 4058,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1351,7 +1351,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 1301,
+        "value": 1269,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1710,8 +1710,8 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 2850,
-        "status": "unmeasured"
+        "value": 2700,
+        "status": "measured"
       },
       "innerDepth": {
         "value": 2520,
@@ -1970,7 +1970,7 @@
       "wallId": "w50",
       "name": "작은방2 문",
       "offset": {
-        "value": 100,
+        "value": 73,
         "status": "estimated"
       },
       "width": {
@@ -2090,7 +2090,7 @@
       "wallId": "w8",
       "name": "현관 창",
       "offset": {
-        "value": 401,
+        "value": 399,
         "status": "estimated"
       },
       "width": {
@@ -2210,7 +2210,7 @@
       "wallId": "w14",
       "name": "작은방2 창",
       "offset": {
-        "value": 500,
+        "value": 425,
         "status": "estimated"
       },
       "width": {
@@ -2360,7 +2360,7 @@
       "id": "fx10",
       "type": "closet",
       "name": "신발장",
-      "x": 10740,
+      "x": 10730,
       "y": 1050,
       "z": 0,
       "w": 1400,
@@ -2374,10 +2374,10 @@
       "id": "fx11",
       "type": "closet",
       "name": "작은방2 붙박이장",
-      "x": 12590,
+      "x": 12501.5,
       "y": 6136,
       "z": 0,
-      "w": 1800,
+      "w": 1677,
       "d": 600,
       "h": 2300,
       "rotation": 0,
@@ -2899,7 +2899,7 @@
       "id": "fx_ph35",
       "type": "switch",
       "name": "작은방2 스위치",
-      "x": 11625,
+      "x": 11571,
       "y": 5853,
       "w": 80,
       "d": 20,
@@ -2914,7 +2914,7 @@
       "id": "fx_ph36",
       "type": "other",
       "name": "작은방2 온도조절기",
-      "x": 11625,
+      "x": 11571,
       "y": 5853,
       "w": 90,
       "d": 20,
@@ -2929,7 +2929,7 @@
       "id": "fx_ph37",
       "type": "outlet",
       "name": "작은방2 콘센트 (서쪽 벽, 단자)",
-      "x": 10600,
+      "x": 10597,
       "y": 7274,
       "w": 20,
       "d": 160,
@@ -2944,7 +2944,7 @@
       "id": "fx_ph38",
       "type": "outlet",
       "name": "작은방2 콘센트 (동쪽 벽)",
-      "x": 13480,
+      "x": 13333,
       "y": 6807,
       "w": 20,
       "d": 80,
