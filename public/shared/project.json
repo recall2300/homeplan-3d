@@ -6,7 +6,7 @@
     "address": "망포동 726 104동",
     "memo": "평면도 이미지 비율 기반 추정 구조 (약 23mm/px). 모든 치수는 추정값이며 실측 후 수정 필요.",
     "createdAt": "2026-12-13T00:00:00.000Z",
-    "updatedAt": "2026-12-13T23:52:47.000Z"
+    "updatedAt": "2026-12-13T23:53:25.000Z"
   },
   "units": "mm",
   "defaultCeilingHeight": {
@@ -41,32 +41,32 @@
     },
     {
       "id": "v6",
-      "x": 11360,
+      "x": 11190,
       "y": 750
     },
     {
       "id": "v7",
-      "x": 11360,
+      "x": 11190,
       "y": 4350
     },
     {
       "id": "v8",
-      "x": 12160,
+      "x": 11990,
       "y": 4350
     },
     {
       "id": "v9",
-      "x": 12160,
+      "x": 11990,
       "y": 5750
     },
     {
       "id": "v10",
-      "x": 13710,
+      "x": 13540,
       "y": 5750
     },
     {
       "id": "v11",
-      "x": 13710,
+      "x": 13540,
       "y": 8520
     },
     {
@@ -161,27 +161,27 @@
     },
     {
       "id": "v30",
-      "x": 9860,
+      "x": 9739,
       "y": 1950
     },
     {
       "id": "v31",
-      "x": 9410,
+      "x": 9314.9,
       "y": 1950
     },
     {
       "id": "v32",
-      "x": 9410,
+      "x": 9314.9,
       "y": 4350
     },
     {
       "id": "v33",
-      "x": 9860,
+      "x": 9739,
       "y": 750
     },
     {
       "id": "v34",
-      "x": 9860,
+      "x": 9739,
       "y": 4350
     },
     {
@@ -191,12 +191,12 @@
     },
     {
       "id": "v36",
-      "x": 10710,
+      "x": 10540,
       "y": 5750
     },
     {
       "id": "v37",
-      "x": 10710,
+      "x": 10540,
       "y": 8520
     },
     {
@@ -338,7 +338,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 2242,
+        "value": 2121,
         "status": "estimated"
       }
     },
@@ -356,7 +356,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1500,
+        "value": 1451,
         "status": "estimated"
       }
     },
@@ -482,7 +482,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 2950,
+        "value": 2780,
         "status": "estimated"
       }
     },
@@ -950,7 +950,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1792,
+        "value": 1697,
         "status": "estimated"
       }
     },
@@ -968,7 +968,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 450,
+        "value": 424,
         "status": "estimated"
       }
     },
@@ -1058,7 +1058,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1650,
+        "value": 1555,
         "status": "estimated"
       }
     },
@@ -1076,7 +1076,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 450,
+        "value": 424,
         "status": "estimated"
       }
     },
@@ -1094,7 +1094,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 2950,
+        "value": 2780,
         "status": "estimated"
       }
     },
@@ -1202,7 +1202,7 @@
         "status": "estimated"
       },
       "length": {
-        "value": 1500,
+        "value": 1451,
         "status": "estimated"
       }
     }
@@ -1315,7 +1315,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 4300,
+        "value": 4130,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1351,7 +1351,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 1350,
+        "value": 1301,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1388,7 +1388,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 1692,
+        "value": 1597,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1424,7 +1424,7 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 2142,
+        "value": 2021,
         "status": "unmeasured"
       },
       "innerDepth": {
@@ -1674,8 +1674,8 @@
         "inset": 400
       },
       "innerWidth": {
-        "value": 2850,
-        "status": "unmeasured"
+        "value": 2680,
+        "status": "measured"
       },
       "innerDepth": {
         "value": 2620,
@@ -1922,7 +1922,7 @@
       "wallId": "w47",
       "name": "공용 욕실 문",
       "offset": {
-        "value": 50,
+        "value": 27,
         "status": "estimated"
       },
       "width": {
@@ -1946,7 +1946,7 @@
       "wallId": "w49",
       "name": "작은방1 문",
       "offset": {
-        "value": 100,
+        "value": 68,
         "status": "estimated"
       },
       "width": {
@@ -2066,7 +2066,7 @@
       "wallId": "w7",
       "name": "다용도실 창",
       "offset": {
-        "value": 442,
+        "value": 389,
         "status": "estimated"
       },
       "width": {
@@ -2090,7 +2090,7 @@
       "wallId": "w8",
       "name": "현관 창",
       "offset": {
-        "value": 450,
+        "value": 401,
         "status": "estimated"
       },
       "width": {
@@ -2186,7 +2186,7 @@
       "wallId": "w15",
       "name": "작은방1 창",
       "offset": {
-        "value": 500,
+        "value": 415,
         "status": "estimated"
       },
       "width": {
@@ -2290,7 +2290,7 @@
       "id": "fx5",
       "type": "pipe",
       "name": "공용 욕실 샤프트",
-      "x": 9935,
+      "x": 9810,
       "y": 2425,
       "z": 0,
       "w": 350,
@@ -2360,7 +2360,7 @@
       "id": "fx10",
       "type": "closet",
       "name": "신발장",
-      "x": 10910,
+      "x": 10740,
       "y": 1050,
       "z": 0,
       "w": 1400,
@@ -2374,7 +2374,7 @@
       "id": "fx11",
       "type": "closet",
       "name": "작은방2 붙박이장",
-      "x": 12760,
+      "x": 12590,
       "y": 6100,
       "z": 0,
       "w": 1800,
@@ -2779,7 +2779,7 @@
       "id": "fx_ph27",
       "type": "switch",
       "name": "복도 스위치 (욕실 문 옆)",
-      "x": 8650,
+      "x": 8599,
       "y": 4410,
       "w": 160,
       "d": 20,
@@ -2794,7 +2794,7 @@
       "id": "fx_ph28",
       "type": "other",
       "name": "가스 계량기",
-      "x": 9610,
+      "x": 9503,
       "y": 925,
       "w": 200,
       "d": 150,
@@ -2809,7 +2809,7 @@
       "id": "fx_ph29",
       "type": "other",
       "name": "세탁기 수전 (냉·온)",
-      "x": 9160,
+      "x": 9079,
       "y": 1860,
       "w": 200,
       "d": 80,
@@ -2824,7 +2824,7 @@
       "id": "fx_ph30",
       "type": "other",
       "name": "다용도실 하부 수전",
-      "x": 9210,
+      "x": 9126,
       "y": 1860,
       "w": 200,
       "d": 80,
@@ -2839,7 +2839,7 @@
       "id": "fx_ph31",
       "type": "switch",
       "name": "작은방1 스위치",
-      "x": 9020,
+      "x": 8947,
       "y": 5810,
       "w": 80,
       "d": 20,
@@ -2854,7 +2854,7 @@
       "id": "fx_ph32",
       "type": "other",
       "name": "작은방1 온도조절기",
-      "x": 9020,
+      "x": 8947,
       "y": 5810,
       "w": 100,
       "d": 20,
@@ -2869,7 +2869,7 @@
       "id": "fx_ph33",
       "type": "outlet",
       "name": "작은방1 콘센트 (서쪽 벽, 랜·TV 단자)",
-      "x": 7820,
+      "x": 7817,
       "y": 7570,
       "w": 20,
       "d": 160,
@@ -2884,7 +2884,7 @@
       "id": "fx_ph34",
       "type": "outlet",
       "name": "작은방1 콘센트 (동쪽 벽, 단자)",
-      "x": 10650,
+      "x": 10483,
       "y": 7000,
       "w": 20,
       "d": 160,
@@ -2899,7 +2899,7 @@
       "id": "fx_ph35",
       "type": "switch",
       "name": "작은방2 스위치",
-      "x": 11795,
+      "x": 11625,
       "y": 5810,
       "w": 80,
       "d": 20,
@@ -2914,7 +2914,7 @@
       "id": "fx_ph36",
       "type": "other",
       "name": "작은방2 온도조절기",
-      "x": 11795,
+      "x": 11625,
       "y": 5810,
       "w": 90,
       "d": 20,
@@ -2929,7 +2929,7 @@
       "id": "fx_ph37",
       "type": "outlet",
       "name": "작은방2 콘센트 (서쪽 벽, 단자)",
-      "x": 10770,
+      "x": 10600,
       "y": 7270,
       "w": 20,
       "d": 160,
@@ -2944,7 +2944,7 @@
       "id": "fx_ph38",
       "type": "outlet",
       "name": "작은방2 콘센트 (동쪽 벽)",
-      "x": 13650,
+      "x": 13480,
       "y": 6790,
       "w": 20,
       "d": 80,
