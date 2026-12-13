@@ -2381,6 +2381,48 @@
       "rotation": 0,
       "color": "#d8cdb9",
       "status": "estimated"
+    },
+    {
+      "id": "fx12",
+      "type": "switch",
+      "name": "안방 조명 스위치",
+      "x": 4040,
+      "y": 5460,
+      "z": 1050,
+      "w": 20,
+      "d": 120,
+      "h": 120,
+      "rotation": 0,
+      "color": "#c9c9c9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx13",
+      "type": "switch",
+      "name": "안방 욕실 스위치 (환기·조명)",
+      "x": 1640,
+      "y": 3330,
+      "z": 1050,
+      "w": 20,
+      "d": 160,
+      "h": 120,
+      "rotation": 0,
+      "color": "#a9a9a9",
+      "status": "estimated"
+    },
+    {
+      "id": "fx14",
+      "type": "switch",
+      "name": "대피공간 조명 스위치",
+      "x": 1640,
+      "y": 1990,
+      "z": 1050,
+      "w": 20,
+      "d": 80,
+      "h": 80,
+      "rotation": 0,
+      "color": "#a9a9a9",
+      "status": "estimated"
     }
   ],
   "scenarios": [

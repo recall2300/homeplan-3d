@@ -87,5 +87,26 @@ export function fixDressroomFromPhotos(p: Project): string[] {
     closet.color = '#eeebe3';
     changes.push('드레스룸 붙박이장 색을 흰색으로');
   }
+  // 5) 사진으로 확인한 스위치 (같은 이름이 없을 때만 추가, 현재 방 위치 기준)
+  const master = p.rooms.find((r) => r.id === 'room_master');
+  if (master) {
+    const mb = bbox(roomPolygon(p, master));
+    const add = (name: string, x0: number, y0: number, x1: number, y1: number, h: number, color: string) => {
+      if (p.fixtures.some((f) => f.name === name)) return false;
+      let n = 1;
+      while (p.fixtures.some((f) => f.id === `fx_ph${n}`)) n++;
+      p.fixtures.push({
+        id: `fx_ph${n}`, type: 'switch', name, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 1050,
+        w: x1 - x0, d: y1 - y0, h, rotation: 0, color, status: 'estimated', memo: '사진 기준 위치(추정)',
+      });
+      return true;
+    };
+    const added = [
+      add('안방 조명 스위치', mb.maxX - 70, mb.minY + 1050, mb.maxX - 50, mb.minY + 1170, 120, '#c9c9c9'),
+      add('안방 욕실 스위치 (환기·조명)', bb.minX - 70, bb.maxY - 1100, bb.minX - 50, bb.maxY - 940, 120, '#a9a9a9'),
+      add('대피공간 조명 스위치', bb.minX - 70, bb.minY, bb.minX - 50, bb.minY + 80, 80, '#a9a9a9'),
+    ].filter(Boolean).length;
+    if (added) changes.push(`사진에서 확인한 스위치 ${added}개 추가`);
+  }
   return changes;
 }

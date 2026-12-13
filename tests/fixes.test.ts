@@ -17,6 +17,7 @@ function oldStyle() {
   const st = p.rooms.find((r) => r.id === 'room_storage1')!;
   st.name = '안방 수납 (추정)';
   st.type = 'storage';
+  p.fixtures = p.fixtures.filter((f) => f.type !== 'switch');
   p.openings.find((o) => o.id === 'op5')!.name = '안방 수납 문';
   return p;
 }
@@ -33,12 +34,14 @@ describe('사진 기준 구조 보정', () => {
   it('이전 도면을 보정하면 새 기본 도면과 같은 문 배치가 됨', () => {
     const p = oldStyle();
     const changes = fixDressroomFromPhotos(p);
-    expect(changes.length).toBe(3); // 붙박이장 색은 이미 새 값
+    expect(changes.length).toBe(4); // 붙박이장 색은 이미 새 값
     const d = loadDefault();
     for (const id of ['op3', 'op4']) {
       expect(pick(p.openings.find((o) => o.id === id)!), id).toEqual(pick(d.openings.find((o) => o.id === id)!));
     }
     expect(p.rooms.find((r) => r.id === 'room_storage1')!.name).toBe('대피공간');
+    const sw = (q: typeof p) => q.fixtures.filter((f) => f.type === 'switch').map((f) => [f.name, f.x, f.y, f.z, f.w, f.d, f.h]).sort();
+    expect(sw(p)).toEqual(sw(d));
     expect(fixDressroomFromPhotos(p)).toEqual([]); // 두 번째는 변경 없음
   });
 

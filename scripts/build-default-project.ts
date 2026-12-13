@@ -121,6 +121,10 @@ const fixturesDef: FixtureDef[] = [
   { name: '주방 붙박이장', type: 'closet', r: [7650, 2000, 8150, 4100], h: 2300, color: '#e8e2d6' },
   { name: '신발장', type: 'closet', r: [10500, 850, 11900, 1250], h: 2300, color: '#d8cdb9' },
   { name: '작은방2 붙박이장', type: 'closet', r: [12800, 5800, 14250, 6450], h: 2300, color: '#d8cdb9' },
+  // 사진으로 확인한 스위치 (위치는 사진 기준 추정) — core/fixes.ts PHOTO_SWITCHES와 같은 값
+  { name: '안방 조명 스위치', type: 'switch', r: [4030, 5400, 4050, 5520], z: 1050, h: 120, color: '#c9c9c9' },
+  { name: '안방 욕실 스위치 (환기·조명)', type: 'switch', r: [1630, 3250, 1650, 3410], z: 1050, h: 120, color: '#a9a9a9' },
+  { name: '대피공간 조명 스위치', type: 'switch', r: [1630, 1950, 1650, 2030], z: 1050, h: 80, color: '#a9a9a9' },
 ];
 
 // ───────────────────── 빌드 ─────────────────────
