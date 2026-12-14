@@ -9,6 +9,7 @@ import {
   ROOM_TYPE_LABEL,
   uid,
 } from '../core/project';
+import { MY_FURNITURE } from '../furniture/presets';
 import { roomAreaM2, roomAt } from '../models/room';
 import { confirmDialog, promptDialog } from './dialogs';
 import { clear, h, icon, put } from './dom';
@@ -233,6 +234,25 @@ export class Sidebar {
       simple ? fold('배치안 관리', scenarioBox) : scenarioBox,
       h('h3', { class: 'side-h' }, `배치된 가구 (${sc.furniture.length})`),
       sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다. 가구는 작성자가 사진을 보고 추가합니다.'),
+      h('h3', { class: 'side-h' }, `우리 가구 목록 (${MY_FURNITURE.length})`),
+      h('p', { class: 'muted small' }, '가지고 있거나 살 가구입니다. 아직 도면에 놓지 않았습니다.'),
+      h(
+        'ul',
+        { class: 'item-list' },
+        ...MY_FURNITURE.map((pr) =>
+          h(
+            'li',
+            null,
+            h(
+              'div',
+              { class: 'item' },
+              h('span', { class: 'swatch', style: `background:${pr.color}` }),
+              h('span', { class: 'item-name' }, pr.name),
+              h('span', { class: 'item-sub' }, `${pr.w}×${pr.d}×${pr.h}`),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
