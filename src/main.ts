@@ -4,6 +4,7 @@ import { applyPhotoFixes } from './core/fixes';
 import { applyUserMeasurements } from './core/measurements';
 import { planReconcile } from './core/measure-solver';
 import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from './storage/shared';
+import { parseInvite, readCloudConfig } from './storage/cloud';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, confirmDialog, toast } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
@@ -25,8 +26,11 @@ async function boot(): Promise<void> {
   // - 처음 여는 기기: 공유본을 기다렸다가 그것으로 시작
   // - 저장된 도면이 있으면: 바로 화면을 띄우고 공유본은 뒤에서 확인 (첫 화면 지연 없음)
   const kv = browserKV();
-  const sharedPromise = loadError ? Promise.resolve(null) : fetchSharedProject();
-  let sharedHandled = !!loadError;
+  // 실시간 공유: 초대 링크(#join=…)로 열었거나 이미 참여 중이면 공유본(정적 파일) 확인은 하지 않음
+  const invite = parseInvite(location.hash);
+  const cloudOn = !!invite || !!readCloudConfig(kv);
+  const sharedPromise = loadError || cloudOn ? Promise.resolve(null) : fetchSharedProject();
+  let sharedHandled = !!loadError || cloudOn;
   let firstShared: Project | null = null;
   if (!project && !loadError) {
     sharedHandled = true;
@@ -54,12 +58,21 @@ async function boot(): Promise<void> {
     writeSharedMeta(kv, shared, app.store.project);
   };
   app.onSharedReplaced = afterShared;
+  app.normalizeForCompare = withAutoFixes;
   if (firstShared) afterShared(firstShared);
   else autoFixes(app);
+  if (invite) {
+    // 주소창에서 키를 지움 (다시 열어도 묻지 않게, 화면 공유 시 노출 방지)
+    history.replaceState(null, '', location.pathname + location.search);
+    const joined = await app.joinCloud(`#join=${encodeURIComponent(invite.url)}~${invite.key}`);
+    if (!joined) app.startCloudFromStorage();
+  } else {
+    app.startCloudFromStorage();
+  }
   // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 새 도면이 올라왔는지 확인 (최대 2분에 한 번)
   let lastCheck = Date.now();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || Date.now() - lastCheck < 120_000) return;
+    if (document.hidden || app.cloudActive || Date.now() - lastCheck < 120_000) return;
     lastCheck = Date.now();
     app.updateFromShared(false);
   });

@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "homes": {
+      "$key": {
+        ".read": "$key.length >= 20",
+        ".write": "$key.length >= 20",
+        ".validate": "newData.child('rev').isNumber() && newData.child('by').isString() && newData.child('at').isString() && newData.child('project').isString() && newData.child('project').val().length < 2000000 && ((!data.exists() && newData.child('rev').val() === 1) || (data.exists() && newData.child('rev').val() === data.child('rev').val() + 1))"
+      }
+    }
+  }
+}

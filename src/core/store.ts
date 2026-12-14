@@ -123,6 +123,16 @@ export class Store {
     this.emit('replace');
   }
 
+  /** 다른 기기에서 바뀐 같은 도면 받기 (실시간 공유). 선택·화면 상태는 유지, 실행 취소 기록은 초기화
+   *  (되돌리기로 다른 사람의 변경을 지우지 않도록) */
+  applyRemote(p: Project): void {
+    this.project = p;
+    this.history.clear();
+    if (this.selection && !this.exists(this.selection)) this.selection = null;
+    if (this.ui.focusRoomId && !p.rooms.some((r) => r.id === this.ui.focusRoomId)) this.ui.focusRoomId = null;
+    this.emit('replace');
+  }
+
   select(sel: Selection | null): void {
     const same = sel?.kind === this.selection?.kind && sel?.id === this.selection?.id;
     if (same) return;

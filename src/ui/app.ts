@@ -13,11 +13,23 @@ import type { CameraPreset, Quality3D, Renderer3D } from '../renderers/renderer3
 import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
 import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from '../storage/shared';
 import { duplicateProject, type StorageAdapter } from '../storage/storage';
+import {
+  CLOUD_KEY,
+  type CloudConfig,
+  type CloudStatus,
+  type EventSourceLike,
+  CloudSync,
+  generateKey,
+  makeInviteLink,
+  normalizeDbUrl,
+  parseInvite,
+  readCloudConfig,
+} from '../storage/cloud';
 import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
 import { alertDialog, confirmDialog, toast } from './dialogs';
 import { clear, debounce, h, icon, isNarrow, put } from './dom';
-import { button, checkbox, fold, numInput, row, section, select } from './fields';
+import { button, checkbox, fold, numInput, row, section, select, textInput } from './fields';
 import { Inspector } from './inspector';
 import { Sidebar } from './sidebar';
 
@@ -58,6 +70,14 @@ export class App {
   private uiRaf = 0;
 
   private readonly autosave = debounce(() => this.saveNow(), 600);
+
+  // 실시간 공유
+  private cloud: CloudSync | null = null;
+  private cloudStatus: CloudStatus | null = null;
+  private cloudDetail = '';
+  private readonly clientId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  /** 비교용 자동 보정 (main.ts가 설정) */
+  normalizeForCompare: ((p: Project) => Project) | null = null;
 
   constructor(
     mount: HTMLElement,
@@ -335,10 +355,12 @@ export class App {
     return h(
       'div',
       { class: 'panel-body' },
-      button(h('span', null, icon('refresh', 18), '최신 도면 받기'), () => this.updateFromShared(true), {
-        class: 'btn primary full update-btn',
-        title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
-      }),
+      this.cloud
+        ? null
+        : button(h('span', null, icon('refresh', 18), '최신 도면 받기'), () => this.updateFromShared(true), {
+            class: 'btn primary full update-btn',
+            title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
+          }),
       section(
         '화면',
         row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
@@ -346,6 +368,7 @@ export class App {
         checkbox(s.showAllWallDims, (v) => set('모든 벽 치수', (pp) => (pp.settings.showAllWallDims = v)), '모든 벽 길이 항상 표시 (끄면 선택한 방·벽만)'),
         checkbox(s.showGrid, (v) => set('격자 표시', (pp) => (pp.settings.showGrid = v)), '격자 표시'),
       ),
+      this.cloudSection(),
       section(
         '저장 · 공유',
         h(
@@ -430,6 +453,10 @@ export class App {
       this.saveState = 'saving';
       this.autosave();
       this.applyTheme();
+      if (this.cloud && !this.store.inTransaction) {
+        this.cloud.notifyLocalChange();
+        this.cloud.flushPending();
+      }
     }
     this.r2d.validation = this.validation();
     this.r2d.requestRender(true);
@@ -535,6 +562,14 @@ export class App {
 
   private updateSaveIndicator(): void {
     const el = this.saveIndicator;
+    if (this.cloud && this.cloudStatus) {
+      const st = this.cloudStatus;
+      el.className = `save-ind ${st === 'live' ? 'saved' : st === 'saving' || st === 'connecting' ? 'saving' : 'error'}`;
+      el.textContent = { live: '실시간 공유 중', saving: '올리는 중…', connecting: '연결 중…', offline: '오프라인 (이 기기에 저장)', error: '공유 오류' }[st];
+      el.title = this.cloudDetail || '실시간 공유 상태';
+      return;
+    }
+    el.title = '자동 저장 상태';
     el.className = `save-ind ${this.saveState}`;
     el.textContent = !this.persistent ? '저장 안 됨' : this.saveState === 'saved' ? '저장됨' : this.saveState === 'saving' ? '저장 중…' : '저장 실패';
   }
@@ -719,6 +754,10 @@ export class App {
    * manual=false: 화면으로 돌아왔을 때 조용히 확인 → 새 도면이면 알림 + 받기 버튼.
    */
   async updateFromShared(manual: boolean): Promise<void> {
+    if (this.cloud) {
+      if (manual) toast('실시간 공유 중에는 항상 최신 도면입니다', 3000);
+      return;
+    }
     if (this.sharedBusy) return;
     this.sharedBusy = true;
     try {
@@ -775,6 +814,174 @@ export class App {
     this.store.setUI({ panel: 'none' });
     if (!quiet || !moved) this.r2d.fit();
     toast('최신 도면으로 업데이트했습니다');
+  }
+
+  // ───────────── 실시간 공유 (Firebase) ─────────────
+  get cloudActive(): boolean {
+    return !!this.cloud;
+  }
+
+  /** 저장된 설정으로 연결 (main.ts에서 시작 시 호출) */
+  startCloudFromStorage(): boolean {
+    const c = readCloudConfig(browserKV());
+    if (!c) return false;
+    this.startCloud(c);
+    return true;
+  }
+
+  startCloud(config: CloudConfig): void {
+    this.cloud?.stop();
+    const kv = browserKV();
+    const saveConfig = (c: CloudConfig) => {
+      try {
+        kv?.setItem(CLOUD_KEY, JSON.stringify(c));
+      } catch {
+        /* 저장 불가 */
+      }
+    };
+    saveConfig(config);
+    this.cloud = new CloudSync(
+      config,
+      {
+        getProject: () => this.store.project,
+        isBusy: () => this.store.inTransaction,
+        applyRemote: (p) => {
+          const first = !this.r2d.userMovedView && this.store.project.id !== p.id;
+          this.store.applyRemote(p);
+          if (first) this.r2d.fit();
+        },
+        resolveConflict: async (_remote, at) => {
+          const when = at ? new Date(at).toLocaleString('ko-KR') : '방금';
+          const overwrite = await confirmDialog(
+            '다른 기기에서도 고쳤습니다',
+            `이 기기에서 고친 내용을 올리기 전에 다른 기기에서 먼저 바꿨습니다 (${when}).\n\n· 받기: 다른 기기 도면으로 바꿉니다. 이 기기에서 고친 도면은 "내 변경 백업"으로 따로 저장됩니다.\n· 내 것으로 덮어쓰기: 다른 기기에서 바꾼 내용이 사라집니다.`,
+            '내 것으로 덮어쓰기',
+            true,
+            '받기 (내 것은 백업)',
+          );
+          if (overwrite) return 'local';
+          const backup = duplicateProject(this.store.project);
+          backup.info.name = `${this.store.project.info.name} (내 변경 백업)`;
+          try {
+            this.storage.save(backup);
+          } catch {
+            /* 저장 공간 부족 */
+          }
+          toast('다른 기기 도면을 받았습니다. 내 변경은 메뉴 → 프로젝트 목록에 백업했습니다', 6000);
+          return 'remote';
+        },
+        normalize: (p) => (this.normalizeForCompare ? this.normalizeForCompare(p) : p),
+        onStatus: (st, detail) => {
+          const was = this.cloudStatus;
+          this.cloudStatus = st;
+          this.cloudDetail = detail ?? '';
+          if (st === 'error' && was !== 'error' && detail) toast(detail, 6000);
+          this.updateSaveIndicator();
+        },
+        saveConfig,
+      },
+      {
+        fetch: (url, init) => fetch(url, init),
+        eventSource: (url) => new EventSource(url) as unknown as EventSourceLike,
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (t) => clearTimeout(t as number),
+        now: () => new Date().toISOString(),
+        clientId: this.clientId,
+      },
+    );
+    this.cloud.start();
+    this.updateSaveIndicator();
+  }
+
+  stopCloud(): void {
+    this.cloud?.stop();
+    this.cloud = null;
+    this.cloudStatus = null;
+    try {
+      browserKV()?.setItem(CLOUD_KEY, '');
+    } catch {
+      /* 무시 */
+    }
+    this.updateSaveIndicator();
+  }
+
+  inviteLink(): string | null {
+    const c = this.cloud?.config;
+    return c ? makeInviteLink(location.href, c.url, c.key) : null;
+  }
+
+  /** 초대 링크로 참여 (확인 후). 이 기기 도면은 공유 도면으로 바뀜 */
+  async joinCloud(link: string): Promise<boolean> {
+    const inv = parseInvite(link);
+    if (!inv) {
+      await alertDialog('초대 링크 오류', '링크 형식이 올바르지 않습니다. 공유를 시작한 기기에서 "초대 링크 복사"로 다시 받아 주세요.');
+      return false;
+    }
+    if (this.cloud?.config.key === inv.key) {
+      toast('이미 이 공유에 참여 중입니다');
+      return true;
+    }
+    const ok = await confirmDialog(
+      '실시간 공유 참여',
+      '이 기기 화면이 공유 도면으로 바뀌고, 이후 고치는 내용은 공유에 참여한 모든 기기에 바로 반영됩니다.\n(지금 도면이 필요하면 먼저 메뉴 → JSON 내보내기로 백업하세요)',
+      '참여하기',
+    );
+    if (!ok) return false;
+    this.startCloud({ url: inv.url, key: inv.key, rev: 0, syncedFp: '' });
+    return true;
+  }
+
+  private cloudSection(): HTMLElement {
+    if (this.cloud) {
+      const link = this.inviteLink() ?? '';
+      return section(
+        '실시간 공유',
+        h('p', { class: 'muted small' }, '이 도면은 공유에 참여한 모든 기기에 바로 반영됩니다. 같이 볼 사람에게 초대 링크를 보내세요. 링크를 아는 사람은 누구나 보고 고칠 수 있습니다.'),
+        h(
+          'div',
+          { class: 'btn-row wrap' },
+          button('초대 링크 복사', async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              toast('초대 링크를 복사했습니다');
+            } catch {
+              await alertDialog('초대 링크', link);
+            }
+          }, { class: 'btn primary' }),
+          button('공유 끊기', async () => {
+            if (!(await confirmDialog('공유 끊기', '이 기기만 실시간 공유에서 빠집니다. 도면은 이 기기에 그대로 남고, 서버의 공유 도면도 지워지지 않습니다.', '끊기'))) return;
+            this.stopCloud();
+            this.renderPanel();
+            toast('실시간 공유를 끊었습니다');
+          }),
+        ),
+      );
+    }
+    const inviteIn = textInput('', () => undefined, '받은 초대 링크 붙여넣기');
+    const urlIn = textInput('', () => undefined, 'https://….firebasedatabase.app');
+    return section(
+      '실시간 공유',
+      h('p', { class: 'muted small' }, '여러 기기에서 같은 도면을 실시간으로 보고 고칩니다 (Firebase Realtime Database).'),
+      h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '초대 링크로 참여'), inviteIn),
+      button('참여하기', async () => {
+        if (await this.joinCloud(inviteIn.value)) this.renderPanel();
+      }),
+      fold(
+        '새 공유 시작 (처음 한 번)',
+        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, 'Firebase 데이터베이스 주소'), urlIn),
+        button('지금 도면으로 공유 시작', async () => {
+          const url = normalizeDbUrl(urlIn.value);
+          if (!url) {
+            await alertDialog('주소 오류', 'Firebase Realtime Database 주소(https://…firebasedatabase.app 또는 …firebaseio.com)를 넣어 주세요.');
+            return;
+          }
+          const key = generateKey((n) => crypto.getRandomValues(new Uint8Array(n)));
+          this.startCloud({ url, key, rev: 0, syncedFp: '' });
+          this.renderPanel();
+          toast('공유를 시작했습니다. 초대 링크를 복사해 보내세요', 5000);
+        }),
+      ),
+    );
   }
 
   private exportShared(): void {
