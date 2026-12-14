@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { cloneProject, type Project } from './core/project';
 import { applyPhotoFixes } from './core/fixes';
+import { applyUserMeasurements } from './core/measurements';
 import { planReconcile } from './core/measure-solver';
 import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
@@ -99,6 +100,14 @@ function autoFixes(app: App): void {
     });
     notes.push(`사진 기준 보정 ${fixPreview.length}건`);
     console.info('사진 기준 보정:', fixPreview.join(', '));
+  }
+  const measPreview = applyUserMeasurements(cloneProject(app.store.project));
+  if (measPreview.length) {
+    app.store.commit('실측값 반영', (p) => {
+      applyUserMeasurements(p);
+    });
+    notes.push(`실측값 ${measPreview.length}건`);
+    console.info('실측값 반영:', measPreview.join(', '));
   }
   const rec = planReconcile(app.store.project);
   if (rec) {

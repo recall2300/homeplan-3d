@@ -3,6 +3,8 @@ import { type Issue, structureIssues } from '../core/constraints';
 import { type Vec2 } from '../core/geometry';
 import { activeFurniture, cloneProject, createEmptyProject, type Project, type ThemeSetting } from '../core/project';
 import { type ChangeKind, Store } from '../core/store';
+import { applyPhotoFixes } from '../core/fixes';
+import { applyUserMeasurements } from '../core/measurements';
 import defaultProjectJson from '../data/default-project.json';
 import { Interaction2D } from '../editors/interaction2d';
 import { roomCentroid } from '../models/room';
@@ -19,8 +21,12 @@ import { button, checkbox, fold, numInput, row, section, select } from './fields
 import { Inspector } from './inspector';
 import { Sidebar } from './sidebar';
 
+/** 기본 도면 = 평면도 추정 구조 + 사진 보정 + 사용자 실측값 */
 export function loadDefaultProject(): Project {
-  return assertProject(cloneProject(defaultProjectJson as unknown as Project));
+  const p = assertProject(cloneProject(defaultProjectJson as unknown as Project));
+  applyPhotoFixes(p);
+  applyUserMeasurements(p);
+  return p;
 }
 
 export class App {

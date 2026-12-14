@@ -51,6 +51,9 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 ### 실제 집 확인에 따른 구조 보정
 사진·실측으로 기본 도면이 틀린 것이 확인되면: (1) `scripts/build-default-project.ts` 수정·재생성 (2) 기존 사용자 데이터용 보정을 `core/fixes.ts`에 **멱등 함수**로 추가(조건이 맞을 때만, 꼭짓점·실측값은 건드리지 않음) → `main.ts`에서 시작 시 `store.commit`으로 1회 적용(되돌리기 가능) (3) `tests/fixes.test.ts`에 이전 형식 → 새 기본 도면 일치 테스트.
 
+### 사용자 실측값 (채팅으로 받은 값 = 기준)
+사용자가 알려 준 실측값은 `core/measurements.ts`(`USER_MEASUREMENTS`·`USER_CEILINGS`·`USER_FIXTURES`·`USER_MEMOS`)에 **받은 순서대로** 추가한다. 기본 도면(`loadDefaultProject`)과 각 기기 저장 도면(시작 시 `autoFixes`) 모두에 `solveMeasurements`로 멱등 적용된다 — 기기마다 따로 고칠 필요 없음. 추가 후 `public/shared/project.json`에도 적용해 저장하고 `tests/measurements.test.ts`가 통과하는지 확인. 모순되는 실측(같은 벽 줄을 쓰는 방 등)은 추측하지 말고 사용자에게 확인.
+
 ### 스키마 변경 절차
 1. `SCHEMA_VERSION` 증가 2. `storage/migrate.ts`의 `MIGRATIONS[이전버전]` 추가 3. `storage/validate.ts` 갱신 4. 이전 버전 JSON 불러오기 테스트 추가 5. `scripts/build-default-project.ts` 출력 갱신.
 

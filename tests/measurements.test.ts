@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { structureIssues } from '../src/core/constraints';
+import { applyPhotoFixes } from '../src/core/fixes';
+import { planReconcile } from '../src/core/measure-solver';
+import { applyUserMeasurements, USER_CEILINGS, USER_FIXTURES, USER_MEASUREMENTS } from '../src/core/measurements';
+import type { Project } from '../src/core/project';
+import { roomSize } from '../src/models/room';
+import { parseProjectJson } from '../src/storage/storage';
+import { loadDefault } from './helpers';
+import sharedJson from '../public/shared/project.json';
+
+const loadShared = (): Project => parseProjectJson(JSON.stringify(sharedJson))!;
+
+function expectAllMeasured(p: Project): void {
+  for (const m of USER_MEASUREMENTS) {
+    const r = p.rooms.find((x) => x.name === m.room)!;
+    const s = roomSize(p, r);
+    expect(Math.abs((m.dim === 'w' ? s.innerWidth : s.innerDepth) - m.value), `${m.room} ${m.dim}`).toBeLessThan(1);
+    expect((m.dim === 'w' ? r.innerWidth : r.innerDepth).status).toBe('measured');
+  }
+  for (const c of USER_CEILINGS) expect(p.rooms.find((x) => x.name === c.room)!.ceilingHeight).toEqual({ value: c.value, status: 'measured' });
+  for (const f of USER_FIXTURES) {
+    const fx = p.fixtures.find((x) => x.name === f.name)!;
+    expect([fx.w, fx.d, fx.status]).toEqual([f.w, f.d, 'measured']);
+  }
+}
+
+describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
+  it('기본 도면에 적용하면 모든 실측값이 맞고 구조 경고가 없다', () => {
+    const p = loadDefault();
+    applyPhotoFixes(p);
+    expect(applyUserMeasurements(p).length).toBeGreaterThan(0);
+    expectAllMeasured(p);
+    expect(structureIssues(p)).toEqual([]);
+    expect(planReconcile(p)).toBeNull();
+  });
+
+  it('두 번 적용해도 바뀌지 않는다 (멱등)', () => {
+    const p = loadDefault();
+    applyPhotoFixes(p);
+    applyUserMeasurements(p);
+    const snap = JSON.stringify(p);
+    expect(applyUserMeasurements(p)).toEqual([]);
+    expect(JSON.stringify(p)).toBe(snap);
+  });
+
+  it('배포 공유본은 이미 최신 실측값이다', () => {
+    const p = loadShared();
+    expect(applyPhotoFixes(p)).toEqual([]);
+    expect(applyUserMeasurements(p)).toEqual([]);
+    expectAllMeasured(p);
+  });
+
+  it('예전 실측값이 저장된 기기 데이터도 새 값으로 바뀐다', () => {
+    const p = loadShared();
+    const r = p.rooms.find((x) => x.name === '작은방 1')!;
+    r.innerDepth = { value: 2570, status: 'measured' };
+    expect(applyUserMeasurements(p)).toContain('작은방 1 세로 2,595');
+    expectAllMeasured(p);
+  });
+});
