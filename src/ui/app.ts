@@ -16,15 +16,18 @@ import { duplicateProject, type StorageAdapter } from '../storage/storage';
 import {
   CLOUD_KEY,
   type CloudConfig,
+  type CloudHistoryItem,
   type CloudStatus,
-  type EventSourceLike,
   CloudSync,
   generateKey,
   makeInviteLink,
-  normalizeDbUrl,
+  normalizeProjectUrl,
+  parseDoc,
   parseInvite,
   readCloudConfig,
+  validAnonKey,
 } from '../storage/cloud';
+import { SupabaseBackend, type WebSocketLike } from '../storage/supabase';
 import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
 import { alertDialog, confirmDialog, toast } from './dialogs';
@@ -816,7 +819,7 @@ export class App {
     toast('최신 도면으로 업데이트했습니다');
   }
 
-  // ───────────── 실시간 공유 (Firebase) ─────────────
+  // ───────────── 실시간 공유 (Supabase) ─────────────
   get cloudActive(): boolean {
     return !!this.cloud;
   }
@@ -880,9 +883,15 @@ export class App {
         },
         saveConfig,
       },
-      {
+      new SupabaseBackend(config, {
         fetch: (url, init) => fetch(url, init),
-        eventSource: (url) => new EventSource(url) as unknown as EventSourceLike,
+        webSocket: (url) => new WebSocket(url) as unknown as WebSocketLike,
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (t) => clearTimeout(t as number),
+        setInterval: (fn, ms) => setInterval(fn, ms),
+        clearInterval: (t) => clearInterval(t as number),
+      }),
+      {
         setTimeout: (fn, ms) => setTimeout(fn, ms),
         clearTimeout: (t) => clearTimeout(t as number),
         now: () => new Date().toISOString(),
@@ -907,7 +916,7 @@ export class App {
 
   inviteLink(): string | null {
     const c = this.cloud?.config;
-    return c ? makeInviteLink(location.href, c.url, c.key) : null;
+    return c ? makeInviteLink(location.href, c) : null;
   }
 
   /** 초대 링크로 참여 (확인 후). 이 기기 도면은 공유 도면으로 바뀜 */
@@ -927,7 +936,7 @@ export class App {
       '참여하기',
     );
     if (!ok) return false;
-    this.startCloud({ url: inv.url, key: inv.key, rev: 0, syncedFp: '' });
+    this.startCloud({ ...inv, rev: 0, syncedFp: '' });
     return true;
   }
 
@@ -955,33 +964,112 @@ export class App {
             toast('실시간 공유를 끊었습니다');
           }),
         ),
+        this.historyFold(),
       );
     }
     const inviteIn = textInput('', () => undefined, '받은 초대 링크 붙여넣기');
-    const urlIn = textInput('', () => undefined, 'https://….firebasedatabase.app');
+    const urlIn = textInput('', () => undefined, 'https://xxxx.supabase.co');
+    const anonIn = textInput('', () => undefined, 'sb_publishable_… 또는 eyJ…');
     return section(
       '실시간 공유',
-      h('p', { class: 'muted small' }, '여러 기기에서 같은 도면을 실시간으로 보고 고칩니다 (Firebase Realtime Database).'),
+      h('p', { class: 'muted small' }, '여러 기기에서 같은 도면을 실시간으로 보고 고칩니다 (Supabase). 변경 이력이 남아 예전 판으로 되돌릴 수 있습니다.'),
       h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '초대 링크로 참여'), inviteIn),
       button('참여하기', async () => {
         if (await this.joinCloud(inviteIn.value)) this.renderPanel();
       }),
       fold(
         '새 공유 시작 (처음 한 번)',
-        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, 'Firebase 데이터베이스 주소'), urlIn),
+        h('p', { class: 'muted small' }, 'Supabase 프로젝트 설정 → API(또는 Data API) 화면의 주소와 공개 키(publishable/anon). 비밀 키(secret/service_role)는 넣지 마세요.'),
+        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '프로젝트 주소'), urlIn),
+        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '공개 키'), anonIn),
         button('지금 도면으로 공유 시작', async () => {
-          const url = normalizeDbUrl(urlIn.value);
+          const url = normalizeProjectUrl(urlIn.value);
+          const anon = anonIn.value.trim();
           if (!url) {
-            await alertDialog('주소 오류', 'Firebase Realtime Database 주소(https://…firebasedatabase.app 또는 …firebaseio.com)를 넣어 주세요.');
+            await alertDialog('주소 오류', 'Supabase 프로젝트 주소(https://xxxx.supabase.co)를 넣어 주세요.');
+            return;
+          }
+          if (!validAnonKey(anon)) {
+            await alertDialog('키 오류', '공개 키(sb_publishable_… 또는 anon 키 eyJ…)를 넣어 주세요. 비밀 키는 사이트에 넣으면 안 됩니다.');
             return;
           }
           const key = generateKey((n) => crypto.getRandomValues(new Uint8Array(n)));
-          this.startCloud({ url, key, rev: 0, syncedFp: '' });
+          this.startCloud({ url, anon, key, rev: 0, syncedFp: '' });
           this.renderPanel();
           toast('공유를 시작했습니다. 초대 링크를 복사해 보내세요', 5000);
         }),
       ),
     );
+  }
+
+  /** 변경 이력: 서버에 남은 예전 판 목록 → 골라서 되돌리기 (새 판으로 저장, 이 기기에선 실행 취소 가능) */
+  private historyFold(): HTMLElement {
+    const box = h('div', { class: 'history-box' });
+    const load = async () => {
+      const backend = this.cloud?.backend;
+      if (!backend?.history || !backend.getRev) return;
+      clear(box);
+      box.append(h('p', { class: 'muted small' }, '불러오는 중…'));
+      let items: CloudHistoryItem[] = [];
+      try {
+        items = await backend.history();
+      } catch {
+        clear(box);
+        box.append(h('p', { class: 'muted small' }, '이력을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'));
+        return;
+      }
+      clear(box);
+      if (!items.length) {
+        box.append(h('p', { class: 'muted small' }, '아직 이력이 없습니다.'));
+        return;
+      }
+      const cur = this.cloud?.config.rev ?? 0;
+      const list = h('ul', { class: 'item-list' });
+      for (const it of items) {
+        const mine = it.by === this.clientId;
+        list.append(
+          h(
+            'li',
+            null,
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'item',
+                disabled: it.rev === cur,
+                onclick: async () => {
+                  const when = new Date(it.at).toLocaleString('ko-KR');
+                  if (!(await confirmDialog('예전 판으로 되돌리기', `${when} 판(${it.rev}번)으로 되돌립니다.\n모든 기기에 새 판으로 반영되고, 지금 판도 이력에 남아 다시 돌아올 수 있습니다.`, '되돌리기'))) return;
+                  try {
+                    const parsed = parseDoc(await backend.getRev!(it.rev));
+                    if (!parsed || parsed === 'invalid') throw new Error('손상된 판');
+                    const old = parsed.project;
+                    this.store.commit(`${it.rev}번 판으로 되돌리기`, (p) => {
+                      for (const k of Object.keys(p)) delete (p as unknown as Record<string, unknown>)[k];
+                      Object.assign(p, old);
+                    });
+                    toast(`${it.rev}번 판으로 되돌렸습니다`);
+                    this.renderPanel();
+                  } catch {
+                    await alertDialog('되돌리기 실패', '그 판을 불러오지 못했습니다.');
+                  }
+                },
+              },
+              h('span', { class: 'item-name' }, `${it.rev}번 ${it.rev === cur ? '(지금)' : ''}`),
+              h('span', { class: 'item-sub' }, `${new Date(it.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${mine ? ' · 이 기기' : ''}`),
+            ),
+          ),
+        );
+      }
+      box.append(list);
+    };
+    box.append(button('이력 불러오기', () => void load()));
+    return fold('변경 이력 (예전 판으로 되돌리기)', box);
+  }
+
+  /** 화면으로 돌아왔을 때 등: 서버 최신본 확인 */
+  refreshCloud(): void {
+    void this.cloud?.refresh();
   }
 
   private exportShared(): void {

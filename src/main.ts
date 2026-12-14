@@ -4,7 +4,7 @@ import { applyPhotoFixes } from './core/fixes';
 import { applyUserMeasurements } from './core/measurements';
 import { planReconcile } from './core/measure-solver';
 import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from './storage/shared';
-import { parseInvite, readCloudConfig } from './storage/cloud';
+import { makeInviteLink, parseInvite, readCloudConfig } from './storage/cloud';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, confirmDialog, toast } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
@@ -64,7 +64,7 @@ async function boot(): Promise<void> {
   if (invite) {
     // 주소창에서 키를 지움 (다시 열어도 묻지 않게, 화면 공유 시 노출 방지)
     history.replaceState(null, '', location.pathname + location.search);
-    const joined = await app.joinCloud(`#join=${encodeURIComponent(invite.url)}~${invite.key}`);
+    const joined = await app.joinCloud(makeInviteLink(location.href, invite));
     if (!joined) app.startCloudFromStorage();
   } else {
     app.startCloudFromStorage();
@@ -72,7 +72,8 @@ async function boot(): Promise<void> {
   // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 새 도면이 올라왔는지 확인 (최대 2분에 한 번)
   let lastCheck = Date.now();
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || app.cloudActive || Date.now() - lastCheck < 120_000) return;
+    if (!document.hidden && app.cloudActive) return app.refreshCloud();
+    if (document.hidden || Date.now() - lastCheck < 120_000) return;
     lastCheck = Date.now();
     app.updateFromShared(false);
   });

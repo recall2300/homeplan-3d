@@ -4,7 +4,7 @@
 실제 아파트(초기 데이터: 사용자 평면도) 구조를 2D/3D로 보고, mm 단위 실측값을 입력하고, 가구를 배치·검증하는 **개인용, 서버 없는** 웹 앱. 우선순위: 실행 속도 > 정확성 > 편집 편의성 > 그래픽.
 
 ## 절대 원칙
-1. **런타임 의존성은 `three` 하나.** 새 라이브러리 추가 전 반드시 사용자 확인. CDN/외부 API/유료 서비스 금지 — 예외(사용자 결정 2026-12-14): 실시간 공유용 Firebase Realtime Database(무료 요금제, SDK 없이 REST+SSE, 사용자가 켤 때만). 빌드 결과는 오프라인·하위 경로(`base: './'`)에서 동작해야 함.
+1. **런타임 의존성은 `three` 하나.** 새 라이브러리 추가 전 반드시 사용자 확인. CDN/외부 API/유료 서비스 금지 — 예외(사용자 결정 2026-12-14): 실시간 공유용 Supabase(무료 요금제, SDK 없이 REST RPC + Realtime WebSocket, 사용자가 켤 때만). 빌드 결과는 오프라인·하위 경로(`base: './'`)에서 동작해야 함.
 2. **단위는 mm.** 3D에서만 ×0.001(m)로 변환 (`renderer3d.ts`의 `MM`).
 3. **원본 데이터(`Project`)와 렌더링 분리.** 렌더러는 `Project`를 읽기만 하고 Three 객체/SVG 노드를 저장하지 않는다. 2D/3D는 같은 데이터를 사용한다.
 4. **충돌/불일치 시 데이터를 자동 수정하지 않는다.** 경고(`Issue`, `PlacementIssue`)만 반환. 가구를 강제로 밀지 않는다.
@@ -30,7 +30,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ validation/placement.ts  가구 배치 검증 (순수 함수)
   └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O,
                          shared.ts (배포 공유본 public/shared/project.json, 접속 시 최신본 확인 `decideShared`)
-                         cloud.ts (실시간 공유 `CloudSync`: Firebase REST+SSE, rev 낙관적 잠금, 규칙 firebase/database.rules.json)
+                         cloud.ts (실시간 공유 `CloudSync`: 서버 무관 동기화, rev 낙관적 잠금) + supabase.ts (`SupabaseBackend`, 서버 SQL은 supabase/setup.sql)
 ```
 - `core/`, `models/`, `validation/`, `storage/{storage,validate,migrate}.ts` 는 **DOM 비의존 순수 로직** → vitest(node)로 테스트.
 - 3D 모듈은 `App.ensure3D()`에서만 import (지연 로딩). 2D 코드에서 three를 import하지 말 것.
