@@ -91,6 +91,15 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     }
     case 'bed-frame':
       return [box(-W, 80, -D, W, h, D, 'main'), box(-W, 0, -D, W, Math.max(h + 500, 800), -D + 80, 'main'), ...legs(w, d, 80, 60, 30, 'dark')];
+    case 'mattress-king': {
+      // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
+      const top = Math.min(80, h * 0.3);
+      return [
+        box(-W, 0, -D, W, h - top - 20, D, 'fabric'),
+        box(-W, h - top - 20, -D, W, h - top, D, 'dark'),
+        box(-W + 15, h - top, -D + 15, W - 15, h, D - 15, 'light'),
+      ];
+    }
     case 'mattress':
       return [box(-W, 0, -D, W, h, D, 'fabric'), box(-W + 30, h - 30, -D + 30, W - 30, h, D - 30, 'light')];
     case 'sofa-table':

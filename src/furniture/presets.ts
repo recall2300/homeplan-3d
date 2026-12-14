@@ -19,6 +19,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'bed-queen', name: '퀸 침대', category: '침실', w: 1500, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-king', name: '킹 침대', category: '침실', w: 1600, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-frame', name: '침대 프레임 (퀸)', category: '침실', w: 1600, d: 2150, h: 250, color: '#a07c5a' },
+  { key: 'mattress-king', name: '매트리스 (킹, 지누스 얼티마 30cm)', category: '침실', w: 1650, d: 2000, h: 300, color: '#f1ece2' },
   { key: 'mattress', name: '매트리스 (퀸)', category: '침실', w: 1500, d: 2000, h: 250, color: '#f1ece2' },
   { key: 'desk', name: '컴퓨터 책상', category: '서재', w: 1400, d: 700, h: 730, color: '#c9a77c' },
   { key: 'chair', name: '의자', category: '서재', w: 600, d: 600, h: 1100, color: '#555c66', clearanceCheck: false },
