@@ -1923,24 +1923,6 @@ details.fold[open] > summary::before {
   }
 }
 
-/* 최신 도면 받기 */
-.sum-update {
-  width: 100%;
-  margin-top: 10px;
-  min-height: 40px;
-  justify-content: center;
-  display: inline-flex;
-  align-items: center;
-  font-weight: 600;
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
-}
-.update-btn {
-  min-height: 46px;
-  margin: 8px 0 4px;
-  font-weight: 700;
-}
-
 /* 메모 등 여러 줄 값 */
 .info dd {
   white-space: pre-line;
@@ -2019,9 +2001,6 @@ details.fold[open] > summary::before {
   }
   .btn.danger {
     border-color: var(--danger);
-  }
-  .sum-update {
-    border-color: var(--accent);
   }
   .mode-btn.editing,
   .btn.primary {

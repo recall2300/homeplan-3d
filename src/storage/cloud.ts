@@ -10,8 +10,35 @@
  * DOM 비의존: backend·타이머를 주입받아 테스트한다.
  */
 import type { Project } from '../core/project';
-import { projectFingerprint } from './shared';
 import { parseProjectJson } from './storage';
+
+/** 내용 지문: 저장 시각(updatedAt)처럼 자동으로 바뀌는 값은 제외 */
+export function projectFingerprint(p: Project): string {
+  const c = { ...p, info: { ...p.info, updatedAt: '' } };
+  const s = JSON.stringify(c);
+  // FNV-1a 32bit ×2 (충돌 확률을 낮추기 위해 길이도 포함)
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ ch, 0x5bd1e995) >>> 0;
+  }
+  return `${s.length.toString(36)}-${h1.toString(36)}-${h2.toString(36)}`;
+}
+
+export interface KV {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+
+export function browserKV(): KV | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
 
 export const CLOUD_KEY = 'homeplan3d:cloud';
 

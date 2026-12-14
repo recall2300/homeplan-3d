@@ -1,7 +1,7 @@
 /** 앱 셸: 레이아웃, 상단 바, 모바일 하단 바, 설정/프로젝트 메뉴, 자동 저장, 단축키 */
 import { type Issue, structureIssues } from '../core/constraints';
 import { type Vec2 } from '../core/geometry';
-import { activeFurniture, cloneProject, createEmptyProject, type Project, type ThemeSetting } from '../core/project';
+import { activeFurniture, cloneProject, type Project, type ThemeSetting } from '../core/project';
 import { type ChangeKind, Store } from '../core/store';
 import { applyPhotoFixes } from '../core/fixes';
 import { applyUserMeasurements } from '../core/measurements';
@@ -10,22 +10,19 @@ import { Interaction2D } from '../editors/interaction2d';
 import { roomCentroid } from '../models/room';
 import { Renderer2D } from '../renderers/renderer2d';
 import type { CameraPreset, Quality3D, Renderer3D } from '../renderers/renderer3d';
-import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
-import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from '../storage/shared';
-import { duplicateProject, type StorageAdapter } from '../storage/storage';
+import { downloadBlob, exportProjectFile, safeFileName } from '../storage/file-io';
+import { type StorageAdapter } from '../storage/storage';
 import {
+  browserKV,
   CLOUD_KEY,
   type CloudConfig,
   type CloudHistoryItem,
   type CloudStatus,
   CloudSync,
-  generateKey,
   makeInviteLink,
-  normalizeProjectUrl,
   parseDoc,
   parseInvite,
   readCloudConfig,
-  validAnonKey,
 } from '../storage/cloud';
 import { SupabaseBackend, type WebSocketLike } from '../storage/supabase';
 import { assertProject } from '../storage/validate';
@@ -104,7 +101,6 @@ export class App {
       closePanels: () => {
         if (isNarrow()) this.store.setUI({ panel: 'none' });
       },
-      updateShared: () => this.updateFromShared(true),
     };
     this.inspector = new Inspector(ctx);
     this.sidebar = new Sidebar(ctx);
@@ -353,17 +349,10 @@ export class App {
     const p = this.store.project;
     const s = p.settings;
     const set = (label: string, fn: (p: Project) => void) => this.store.commit(label, fn);
-    const list = this.storage.list();
     const img = p.referenceImage;
     return h(
       'div',
       { class: 'panel-body' },
-      this.cloud
-        ? null
-        : button(h('span', null, icon('refresh', 18), '최신 도면 받기'), () => this.updateFromShared(true), {
-            class: 'btn primary full update-btn',
-            title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
-          }),
       section(
         '화면',
         row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
@@ -373,20 +362,20 @@ export class App {
       ),
       this.cloudSection(),
       section(
-        '저장 · 공유',
+        '저장',
         h(
           'div',
           { class: 'btn-row wrap' },
           button('평면도 PNG 저장', () => this.exportPng()),
           button('3D 화면 PNG 저장', () => this.export3dPng(), { disabled: !this.webgl }),
-          button('JSON 내보내기', () => exportProjectFile(this.store.project)),
-          button('JSON 불러오기', () => this.importJson()),
-          button('공유용 파일로 내보내기', () => this.exportShared(), { title: 'project.json 으로 저장 → public/shared/ 에 넣고 배포하면 다른 사람에게 보입니다' }),
+          button('백업 파일(JSON) 저장', () => exportProjectFile(this.store.project), { title: '만일을 위한 백업. 변경 이력은 실시간 공유 서버에도 남습니다' }),
         ),
         h(
           'p',
           { class: 'notice' },
-          '데이터는 이 기기·이 브라우저에만 자동 저장됩니다. 다른 기기와 자동으로 공유되지 않고 브라우저 데이터를 지우면 사라질 수 있으니, 가끔 JSON 내보내기로 백업하세요.',
+          this.cloud
+            ? '고친 내용은 이 기기에 저장되고 공유 서버에도 바로 올라갑니다. 인터넷이 끊겨도 이 기기에 저장해 두었다가 연결되면 올립니다.'
+            : '아직 실시간 공유에 참여하지 않아 이 기기에만 저장됩니다. 위에서 초대 링크로 참여하세요.',
         ),
       ),
       fold(
@@ -402,36 +391,8 @@ export class App {
             '원본 평면도 오버레이',
             checkbox(img.visible, (v) => set('오버레이', (pp) => pp.referenceImage && (pp.referenceImage.visible = v)), '겹쳐 보기'),
             h('label', { class: 'range' }, '투명도', this.range(img.opacity * 100, 5, 100, 5, (v) => set('오버레이 투명도', (pp) => pp.referenceImage && (pp.referenceImage.opacity = v / 100)))),
-            row('X', numInput(img.x, (v) => set('오버레이 위치', (pp) => pp.referenceImage && (pp.referenceImage.x = v)), { unit: 'mm' })),
-            row('Y', numInput(img.y, (v) => set('오버레이 위치', (pp) => pp.referenceImage && (pp.referenceImage.y = v)), { unit: 'mm' })),
-            row('가로 크기', numInput(img.width, (v) => set('오버레이 크기', (pp) => {
-              if (!pp.referenceImage) return;
-              const ratio = pp.referenceImage.height / pp.referenceImage.width;
-              pp.referenceImage.width = v;
-              pp.referenceImage.height = v * ratio;
-            }), { unit: 'mm', min: 100 })),
-            button('다른 평면도 이미지 사용', () => this.replaceImage()),
-            h('p', { class: 'muted small' }, '실측 구조와 맞지 않으면 위치/크기를 조정해 정합하세요 (비율 유지).'),
           )
-        : fold('원본 평면도 오버레이', button('평면도 이미지 불러오기', () => this.replaceImage())),
-      fold(
-        '프로젝트 관리',
-        list.length > 1
-          ? row(
-              '열기',
-              select(p.id, list.map((x) => [x.id, `${x.name} (${new Date(x.updatedAt).toLocaleDateString('ko-KR')})`] as [string, string]), (id) => this.openProject(id)),
-            )
-          : null,
-        h(
-          'div',
-          { class: 'btn-row wrap' },
-          button('프로젝트 복제', () => this.duplicateCurrent()),
-          button('새 프로젝트(기본 구조)', () => this.newProject(false)),
-          button('빈 프로젝트', () => this.newProject(true)),
-          button('현재 프로젝트 초기화', () => this.resetProject(), { class: 'btn danger' }),
-          list.length > 1 ? button('현재 프로젝트 삭제', () => this.deleteCurrent(), { class: 'btn danger' }) : null,
-        ),
-      ),
+        : null,
       fold(
         '도움말 · 단축키',
         h(
@@ -729,96 +690,6 @@ export class App {
     return { x: vs.reduce((s, v) => s + v.x, 0) / vs.length, y: vs.reduce((s, v) => s + v.y, 0) / vs.length };
   }
 
-  // ───────────── 프로젝트 작업 ─────────────
-  private async importJson(): Promise<void> {
-    try {
-      const p = await pickProjectFile();
-      if (!p) return;
-      const exists = this.storage.list().some((x) => x.id === p.id);
-      if (exists && !(await confirmDialog('불러오기', `같은 ID의 프로젝트 "${p.info.name}"가 이미 있습니다. 덮어쓸까요?\n(취소하면 아무것도 바뀌지 않습니다)`, '덮어쓰기', true))) return;
-      this.autosave.flush();
-      this.storage.save(p);
-      this.store.replaceProject(p);
-      this.store.setUI({ panel: 'none' });
-      this.r2d.fit();
-      toast(`"${p.info.name}" 불러옴`);
-    } catch (e) {
-      await alertDialog('불러오기 실패', (e as Error).message);
-    }
-  }
-
-  /** 공유본으로 바꾼 뒤 실행 (main.ts: 시작 시 자동 보정) */
-  onSharedReplaced: ((shared: Project) => void) | null = null;
-  private sharedBusy = false;
-
-  /**
-   * 작성자가 올린 최신 도면(공유본) 받기.
-   * manual=true: 버튼으로 요청 → 결과를 항상 알려 줌.
-   * manual=false: 화면으로 돌아왔을 때 조용히 확인 → 새 도면이면 알림 + 받기 버튼.
-   */
-  async updateFromShared(manual: boolean): Promise<void> {
-    if (this.cloud) {
-      if (manual) toast('실시간 공유 중에는 항상 최신 도면입니다', 3000);
-      return;
-    }
-    if (this.sharedBusy) return;
-    this.sharedBusy = true;
-    try {
-      const shared = await fetchSharedProject();
-      if (!shared) {
-        if (manual) toast('최신 도면을 받지 못했습니다. 인터넷 연결을 확인하세요', 4000);
-        return;
-      }
-      const local = this.store.project;
-      const kv = browserKV();
-      const meta = readSharedMeta(kv);
-      if (projectFingerprint(local) === projectFingerprint(shared)) {
-        if (manual) toast('이미 최신 도면입니다');
-        return;
-      }
-      const decision = decideShared(local, shared, meta);
-      if (!manual) {
-        // 이미 받았거나 거절한 공유본이면 조용히
-        if (meta && meta.id === shared.id && meta.sharedFp === projectFingerprint(shared)) return;
-        if (decision === 'use-shared') {
-          this.applyShared(shared, true);
-          return;
-        }
-        toast('작성자가 새 도면을 올렸습니다', 8000, { label: '받기', run: () => this.updateFromShared(true) });
-        return;
-      }
-      if (decision !== 'use-shared') {
-        const ok = await confirmDialog(
-          '최신 도면 받기',
-          `작성자가 올린 최신 도면으로 바꿉니다.\n이 기기에서 직접 고친 내용이 있으면 사라집니다. (필요하면 먼저 메뉴 → JSON 내보내기로 백업)`,
-          '최신 도면 받기',
-        );
-        if (!ok) return;
-      }
-      this.applyShared(shared, false);
-    } finally {
-      this.sharedBusy = false;
-    }
-  }
-
-  private applyShared(p: Project, quiet: boolean): void {
-    this.replaceWithShared(p, quiet);
-    this.onSharedReplaced?.(p);
-  }
-
-  /** 공유본으로 교체 (확인은 호출하는 쪽에서) */
-  replaceWithShared(p: Project, quiet = false): void {
-    this.autosave.flush();
-    this.storage.save(p);
-    writeSharedMeta(browserKV(), p, p);
-    const moved = this.r2d.userMovedView;
-    // 사본으로 교체: 이후 자동 보정이 원본(공유본 지문 계산용)을 바꾸지 않게
-    this.store.replaceProject(cloneProject(p));
-    this.store.setUI({ panel: 'none' });
-    if (!quiet || !moved) this.r2d.fit();
-    toast('최신 도면으로 업데이트했습니다');
-  }
-
   // ───────────── 실시간 공유 (Supabase) ─────────────
   get cloudActive(): boolean {
     return !!this.cloud;
@@ -857,20 +728,13 @@ export class App {
           const when = at ? new Date(at).toLocaleString('ko-KR') : '방금';
           const overwrite = await confirmDialog(
             '다른 기기에서도 고쳤습니다',
-            `이 기기에서 고친 내용을 올리기 전에 다른 기기에서 먼저 바꿨습니다 (${when}).\n\n· 받기: 다른 기기 도면으로 바꿉니다. 이 기기에서 고친 도면은 "내 변경 백업"으로 따로 저장됩니다.\n· 내 것으로 덮어쓰기: 다른 기기에서 바꾼 내용이 사라집니다.`,
+            `이 기기에서 고친 내용을 올리기 전에 다른 기기에서 먼저 바꿨습니다 (${when}).\n\n· 받기: 다른 기기 도면으로 바꿉니다. 이 기기에서 방금 고친 내용은 사라집니다.\n· 내 것으로 덮어쓰기: 이 기기 도면을 올립니다. 다른 기기 도면은 변경 이력에 남아 되돌릴 수 있습니다.`,
             '내 것으로 덮어쓰기',
             true,
-            '받기 (내 것은 백업)',
+            '받기',
           );
           if (overwrite) return 'local';
-          const backup = duplicateProject(this.store.project);
-          backup.info.name = `${this.store.project.info.name} (내 변경 백업)`;
-          try {
-            this.storage.save(backup);
-          } catch {
-            /* 저장 공간 부족 */
-          }
-          toast('다른 기기 도면을 받았습니다. 내 변경은 메뉴 → 프로젝트 목록에 백업했습니다', 6000);
+          toast('다른 기기 도면을 받았습니다', 4000);
           return 'remote';
         },
         normalize: (p) => (this.normalizeForCompare ? this.normalizeForCompare(p) : p),
@@ -902,18 +766,6 @@ export class App {
     this.updateSaveIndicator();
   }
 
-  stopCloud(): void {
-    this.cloud?.stop();
-    this.cloud = null;
-    this.cloudStatus = null;
-    try {
-      browserKV()?.setItem(CLOUD_KEY, '');
-    } catch {
-      /* 무시 */
-    }
-    this.updateSaveIndicator();
-  }
-
   inviteLink(): string | null {
     const c = this.cloud?.config;
     return c ? makeInviteLink(location.href, c) : null;
@@ -932,7 +784,7 @@ export class App {
     }
     const ok = await confirmDialog(
       '실시간 공유 참여',
-      '이 기기 화면이 공유 도면으로 바뀌고, 이후 고치는 내용은 공유에 참여한 모든 기기에 바로 반영됩니다.\n(지금 도면이 필요하면 먼저 메뉴 → JSON 내보내기로 백업하세요)',
+      '이 기기 화면이 공유 도면으로 바뀌고, 이후 고치는 내용은 공유에 참여한 모든 기기에 바로 반영됩니다.\n(공유 서버가 아직 비어 있으면 이 기기 도면이 공유 도면이 됩니다)',
       '참여하기',
     );
     if (!ok) return false;
@@ -957,48 +809,18 @@ export class App {
               await alertDialog('초대 링크', link);
             }
           }, { class: 'btn primary' }),
-          button('공유 끊기', async () => {
-            if (!(await confirmDialog('공유 끊기', '이 기기만 실시간 공유에서 빠집니다. 도면은 이 기기에 그대로 남고, 서버의 공유 도면도 지워지지 않습니다.', '끊기'))) return;
-            this.stopCloud();
-            this.renderPanel();
-            toast('실시간 공유를 끊었습니다');
-          }),
         ),
         this.historyFold(),
       );
     }
     const inviteIn = textInput('', () => undefined, '받은 초대 링크 붙여넣기');
-    const urlIn = textInput('', () => undefined, 'https://xxxx.supabase.co');
-    const anonIn = textInput('', () => undefined, 'sb_publishable_… 또는 eyJ…');
     return section(
       '실시간 공유',
-      h('p', { class: 'muted small' }, '여러 기기에서 같은 도면을 실시간으로 보고 고칩니다 (Supabase). 변경 이력이 남아 예전 판으로 되돌릴 수 있습니다.'),
+      h('p', { class: 'muted small' }, '받은 초대 링크로 참여하면 여러 기기에서 같은 도면을 실시간으로 보고 고칩니다. 초대 링크를 직접 열어도 됩니다.'),
       h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '초대 링크로 참여'), inviteIn),
       button('참여하기', async () => {
         if (await this.joinCloud(inviteIn.value)) this.renderPanel();
       }),
-      fold(
-        '새 공유 시작 (처음 한 번)',
-        h('p', { class: 'muted small' }, 'Supabase 프로젝트 설정 → API(또는 Data API) 화면의 주소와 공개 키(publishable/anon). 비밀 키(secret/service_role)는 넣지 마세요.'),
-        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '프로젝트 주소'), urlIn),
-        h('label', { class: 'field col' }, h('span', { class: 'field-label' }, '공개 키'), anonIn),
-        button('지금 도면으로 공유 시작', async () => {
-          const url = normalizeProjectUrl(urlIn.value);
-          const anon = anonIn.value.trim();
-          if (!url) {
-            await alertDialog('주소 오류', 'Supabase 프로젝트 주소(https://xxxx.supabase.co)를 넣어 주세요.');
-            return;
-          }
-          if (!validAnonKey(anon)) {
-            await alertDialog('키 오류', '공개 키(sb_publishable_… 또는 anon 키 eyJ…)를 넣어 주세요. 비밀 키는 사이트에 넣으면 안 됩니다.');
-            return;
-          }
-          const key = generateKey((n) => crypto.getRandomValues(new Uint8Array(n)));
-          this.startCloud({ url, anon, key, rev: 0, syncedFp: '' });
-          this.renderPanel();
-          toast('공유를 시작했습니다. 초대 링크를 복사해 보내세요', 5000);
-        }),
-      ),
     );
   }
 
@@ -1070,103 +892,6 @@ export class App {
   /** 화면으로 돌아왔을 때 등: 서버 최신본 확인 */
   refreshCloud(): void {
     void this.cloud?.refresh();
-  }
-
-  private exportShared(): void {
-    const json = JSON.stringify(this.store.project, null, 2);
-    downloadBlob(new Blob([json], { type: 'application/json' }), 'project.json');
-    toast('project.json 을 public/shared/ 폴더에 넣고 배포하면 공유됩니다', 5000);
-  }
-
-  private duplicateCurrent(): void {
-    this.autosave.flush();
-    const c = duplicateProject(this.store.project);
-    this.storage.save(c);
-    this.store.replaceProject(c);
-    toast('프로젝트를 복제해 열었습니다');
-  }
-
-  private async newProject(empty: boolean): Promise<void> {
-    this.autosave.flush();
-    const p = empty ? createEmptyProject() : duplicateProject(loadDefaultProject());
-    if (!empty) p.info.name = loadDefaultProject().info.name;
-    this.storage.save(p);
-    this.store.replaceProject(p);
-    this.store.setUI({ panel: 'none' });
-    this.r2d.fit();
-  }
-
-  private async resetProject(): Promise<void> {
-    if (!(await confirmDialog('프로젝트 초기화', '현재 프로젝트를 평면도 기본 구조로 되돌립니다. 입력한 실측값과 가구가 모두 사라집니다.\n먼저 JSON으로 백업하는 것을 권장합니다.', '초기화', true))) return;
-    const d = loadDefaultProject();
-    d.id = this.store.project.id;
-    d.info.createdAt = this.store.project.info.createdAt;
-    this.store.replaceProject(d);
-    this.saveNow();
-    this.store.setUI({ panel: 'none' });
-    this.r2d.fit();
-  }
-
-  private async deleteCurrent(): Promise<void> {
-    const p = this.store.project;
-    if (!(await confirmDialog('프로젝트 삭제', `"${p.info.name}"를 이 브라우저에서 삭제할까요?`, '삭제', true))) return;
-    this.autosave.flush();
-    this.storage.remove(p.id);
-    const next = this.storage.list()[0];
-    const np = next ? this.storage.load(next.id) : null;
-    this.store.replaceProject(np ?? loadDefaultProject());
-    this.store.setUI({ panel: 'none' });
-    this.r2d.fit();
-  }
-
-  private openProject(id: string): void {
-    this.autosave.flush();
-    try {
-      const p = this.storage.load(id);
-      if (p) {
-        this.store.replaceProject(p);
-        this.store.setUI({ panel: 'none' });
-        this.r2d.fit();
-      }
-    } catch (e) {
-      alertDialog('열기 실패', (e as Error).message);
-    }
-  }
-
-  private replaceImage(): void {
-    const input = h('input', { type: 'file', accept: 'image/*' }) as HTMLInputElement;
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      if (file.size > 2_500_000) {
-        alertDialog('이미지가 큽니다', 'LocalStorage 용량(약 5MB) 때문에 2.5MB 이하 이미지만 사용할 수 있습니다. 크기를 줄여서 다시 시도하세요.');
-        return;
-      }
-      const fr = new FileReader();
-      fr.onload = () => {
-        const src = String(fr.result);
-        const im = new Image();
-        im.onload = () => {
-          const p = this.store.project;
-          const pts = p.vertices;
-          const width = pts.length ? Math.max(...pts.map((v) => v.x)) - Math.min(...pts.map((v) => v.x)) : 12000;
-          this.store.commit('평면도 이미지 변경', (pp) => {
-            pp.referenceImage = {
-              src,
-              x: pts.length ? Math.min(...pts.map((v) => v.x)) : 0,
-              y: pts.length ? Math.min(...pts.map((v) => v.y)) : 0,
-              width,
-              height: (width * im.height) / im.width,
-              opacity: 0.4,
-              visible: true,
-            };
-          });
-        };
-        im.src = src;
-      };
-      fr.readAsDataURL(file);
-    };
-    input.click();
   }
 
   /** 2D 평면도 PNG 내보내기 (참조 이미지는 제외) */

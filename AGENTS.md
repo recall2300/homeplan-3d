@@ -29,7 +29,6 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
   ├─ validation/placement.ts  가구 배치 검증 (순수 함수)
   └─ storage/*           StorageAdapter(LocalStorage), JSON 검증·마이그레이션, 파일 I/O,
-                         shared.ts (배포 공유본 public/shared/project.json, 접속 시 최신본 확인 `decideShared`)
                          cloud.ts (실시간 공유 `CloudSync`: 서버 무관 동기화, rev 낙관적 잠금) + supabase.ts (`SupabaseBackend`, 서버 SQL은 supabase/setup.sql)
 ```
 - `core/`, `models/`, `validation/`, `storage/{storage,validate,migrate}.ts` 는 **DOM 비의존 순수 로직** → vitest(node)로 테스트.
@@ -56,7 +55,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 사용자가 알려 준 실측값은 `core/measurements.ts`(`USER_MEASUREMENTS`·`USER_CEILINGS`·`USER_FIXTURES`·`USER_MEMOS`, 방은 **id**로 지정)에 **받은 순서대로** 추가한다. 기본 도면(`loadDefaultProject` = 기본 JSON + 사진 보정 + 실측)과 각 기기 저장 도면(시작 시 `autoFixes`) 모두에 `solveMeasurements`로 멱등 적용된다 — 기기마다 따로 고칠 필요 없음. 이 값들은 속성 패널에서 잠김("실측 기준값").
 - 구조 결정(주방·거실 경계 이동, 안방·발코니 벽 110)도 같은 파일에 멱등 함수로 둔다.
 - 실측으로 방이 줄면 `applySolve`가 추정 설비의 양 끝을 함께 옮기고, `core/fit-fixtures.ts`가 벽을 뚫은 설비를 벽면까지 줄인다(실측·벽 속·벽걸이·배관·기둥 제외).
-- **배포 공유본 = 기본 도면 + 보정 + 실측**으로 다시 만든다(공유본의 설정·설비 메모·설비 id만 유지). `tests/measurements.test.ts`가 둘이 같은지 검사.
+- `tests/fixtures/old-saved-project.json`(예전 배포 공유본 = 기기 저장 데이터 예시)에도 보정·실측이 맞게 적용되는지 `tests/measurements.test.ts`가 검사.
 - 모순되는 실측(같은 벽 줄을 쓰는 방 등)은 추측하지 말고 사용자에게 확인.
 
 ### 스키마 변경 절차
@@ -67,7 +66,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 레이아웃(데스크톱): 상단 바(로고·2D/3D·편집 토글·메뉴) + 왼쪽 사이드바(집 요약 카드·탭·목록) + 평면도. 속성은 평면도 위 **떠 있는 카드**(선택 시, 편집 모드에선 항상) — `updateSheet`가 `r2d.insetRight`를 맞춰 전체 보기가 카드에 가리지 않게 함. 확대/축소 버튼은 평면도 오른쪽 아래(`.zoom-ctl`).
 - 디자인 토큰은 `styles/main.css` `:root`(밝게)/`[data-theme='dark']`. 새 색은 토큰으로 추가하고 직접 색 지정은 피한다.
 - 2D 콘센트·스위치는 작은 점, 확대(k≥0.11)하거나 선택했을 때만 기호 표시.
-- 시작 속도: 저장된 도면이 있으면 바로 그리고 공유본은 뒤에서 확인(`main.ts`). 2D 데이터 레이어는 확대 단계(LOD)가 바뀔 때만 다시 그림. 드래그 중에는 속성 패널만 갱신.
+- 시작 속도: 저장된 도면을 바로 그리고 실시간 공유 서버는 뒤에서 확인(`main.ts`). 2D 데이터 레이어는 확대 단계(LOD)가 바뀔 때만 다시 그림. 드래그 중에는 속성 패널만 갱신.
 - 2D 라벨은 최소화: 평소 방 이름·면적만, 상세 치수는 선택 시. 확대 배율에 따라 라벨 생략(LOD).
 - 버튼은 아이콘만 두지 말고 글자를 붙인다. 부가 편집 항목은 `fold()`로 접어 둔다.
 - 모바일: 선택 시 하단 시트에 가려지지 않게 `revealSelection()`으로 화면 이동.
@@ -88,7 +87,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 기존 사용자 데이터 보호: 손상 데이터 덮어쓰기 금지, 파괴적 작업은 `confirmDialog`.
 
 ## 현재 진행 상황 (2026-12-14 기준)
-- 배포: GitHub `recall2300/homeplan-3d` main에 push → Actions가 테스트·빌드 후 Pages(https://recall2300.github.io/homeplan-3d/)에 자동 배포. 방문자는 `public/shared/project.json`(메뉴 "공유본 내보내기")이 있으면 최신 공유본으로 열림.
+- 배포: GitHub `recall2300/homeplan-3d` main에 push → Actions가 테스트·빌드 후 Pages(https://recall2300.github.io/homeplan-3d/)에 자동 배포. 기기 간 공유는 **실시간 공유(Supabase)만** 사용(2026-12-14 사용자 결정: 정적 공유본·여러 프로젝트 관리·JSON 불러오기·평면도 이미지 교체·공유 시작/끊기 UI 제거). 전용 Supabase 프로젝트 `homeplan`(서울), 초대 링크는 작성자가 만들어 전달. 공유 키·토큰은 저장소에 넣지 말 것.
 - 사진 반영 완료: 안방(마감·문·스위치·콘센트·에어컨 단자), 드레스룸(입구 문, 안방 욕실 문 위치, 대피공간, 흰 붙박이장, 스위치). 모두 `core/fixes.ts` `fixDressroomFromPhotos`로 기존 데이터에도 1회 보정.
 - 사진 반영 완료(2026-12-14): 거실(우물천장, 타일 아트월 메모, 월패드·스위치·콘센트·TV/랜 단자, 안방 문 옆 스위치·온도조절기), 주방(서쪽 키큰장, 싱크대 길이, 아일랜드, 상부장, 동쪽 냉장고장 빈 칸 2개 + 유리 장식장, 콘센트), 다용도실(싱크대 끝 접이식 유리문 — 모델엔 `sliding`, 가스 계량기, 세탁기 수전). `fixLivingKitchenFromPhotos`(묶음별 첫 1회), 시작 시 `applyPhotoFixes`로 전체 적용.
 - 작은방1(2026-12-14): 창 크기(창턱 550·높이 1650), 문 오른쪽 온도조절기·스위치, 서·동쪽 벽 콘센트(랜·TV 단자 포함) — `fixBed1FromPhotos`.
@@ -98,7 +97,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 가구: 사이트에는 가구 추가 기능이 없다(작성자가 추가). 사용자가 가진/살 가구는 `furniture/presets.ts`에 `mine: true`로 넣으면 가구 탭 '우리 가구 목록'에 표시. 누르면 화면 가운데에 놓기(편집 모드 전환), 이미 놓았으면 선택.
 - 사용자 응답·UI는 항상 한국어. 개인정보(이메일, 호수) 노출 금지 — git 작성자는 noreply 주소.
 
-- **배포 공유본(2026-12-14):** `public/shared/project.json` = 기본 도면 + 사진 보정 + 채팅 실측값. 프로젝트 이름은 **'우리집'**(주소 비공개, 사용자 결정 — 예전 주소 형태 이름은 시작 시 자동 변경). 코드·문서에도 주소를 쓰지 말 것. 처음 여는 기기는 이 도면으로 열림. 기본 도면 구조를 고치면 이 파일에도 반영되도록(앱 시작 시 `core/fixes.ts` 보정이 적용됨) 하거나 사용자 도면으로 다시 내보낼 것. 공개 저장소이므로 호수·개인정보를 넣지 말 것.
+- **프로젝트 이름은 '우리집'**(주소 비공개, 사용자 결정 — 예전 주소 형태 이름은 시작 시 자동 변경). 코드·문서에도 주소를 쓰지 말 것. 기본 도면 구조를 고치면 `core/fixes.ts` 보정으로 공유 도면에도 적용되게 할 것(시작 시 자동 보정 → 서버로 올라감). 공개 저장소이므로 호수·개인정보를 넣지 말 것.
 
 ## 향후 작업 후보
 - NAS 동기화 어댑터 (`StorageAdapter` 구현: WebDAV/간단한 REST), 충돌 시 버전 비교

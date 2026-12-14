@@ -7,7 +7,7 @@ import type { Project } from '../src/core/project';
 import { fixtureCorners } from '../src/models/furniture';
 import { wallCollisionPolygons } from '../src/models/wall';
 import { parseProjectJson } from '../src/storage/storage';
-import sharedJson from '../public/shared/project.json';
+import sharedJson from './fixtures/old-saved-project.json';
 import { loadDefault } from './helpers';
 
 /** 벽과 1mm 넘게 겹치는 설비 (벽 속·벽걸이 설비, 배관·기둥, 벽체 수납 제외) */
@@ -28,7 +28,7 @@ describe('벽에 박힌 설비 맞춤', () => {
     expect(fixturesInWalls(p)).toEqual([]);
   });
 
-  it('배포 공유본에도 벽을 뚫는 설비가 없다', () => {
+  it('예전 공유본(기기 저장 데이터)에도 벽을 뚫는 설비가 없다', () => {
     const p = parseProjectJson(JSON.stringify(sharedJson))!;
     applyUserMeasurements(p);
     expect(fixturesInWalls(p)).toEqual([]);

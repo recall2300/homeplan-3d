@@ -20,7 +20,6 @@ import type { InspectorCtx } from './inspector';
 export interface SidebarCtx extends InspectorCtx {
   viewCenter(): Vec2;
   closePanels(): void;
-  updateShared(): void;
 }
 
 type Tab = 'rooms' | 'furniture' | 'fixtures' | 'issues';
@@ -105,10 +104,6 @@ export class Sidebar {
         h('div', { title: allMeasured ? '모든 방 실측' : '실측한 방과 추정값이 섞여 있음' }, h('b', { class: lo === hi ? '' : 'narrow' }, chText), h('span', null, `천장 m${allMeasured ? '' : ' · 일부 추정'}`)),
         h('div', null, h('b', null, String(activeScenario(p).furniture.length)), h('span', null, '가구')),
       ),
-      button(h('span', null, icon('refresh', 16), '최신 도면 받기'), () => this.ctx.updateShared(), {
-        class: 'btn sum-update',
-        title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
-      }),
     );
   }
 

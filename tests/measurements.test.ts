@@ -7,7 +7,7 @@ import type { Project } from '../src/core/project';
 import { roomSize } from '../src/models/room';
 import { parseProjectJson } from '../src/storage/storage';
 import { loadDefault } from './helpers';
-import sharedJson from '../public/shared/project.json';
+import sharedJson from './fixtures/old-saved-project.json';
 
 const loadShared = (): Project => parseProjectJson(JSON.stringify(sharedJson))!;
 
@@ -44,7 +44,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(JSON.stringify(p)).toBe(snap);
   });
 
-  it('배포 공유본은 이미 최신 실측값이다', () => {
+  it('예전 공유본(기기 저장 데이터 예시)도 이미 최신 실측값이다', () => {
     const p = loadShared();
     expect(applyPhotoFixes(p)).toEqual([]);
     expect(applyUserMeasurements(p)).toEqual([]);
@@ -60,7 +60,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
   });
 });
 
-describe('기본 도면 = 배포 공유본', () => {
+describe('기본 도면 = 예전 공유본', () => {
   it('새 프로젝트(기본 도면 + 보정 + 실측)와 공유본의 구조가 같다', () => {
     const d = loadDefault();
     applyPhotoFixes(d);
