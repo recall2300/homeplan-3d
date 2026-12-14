@@ -10,6 +10,7 @@ import {
   uid,
 } from '../core/project';
 import { MY_FURNITURE } from '../furniture/presets';
+import { createFurniture } from '../models/furniture';
 import { roomAreaM2, roomAt } from '../models/room';
 import { confirmDialog, promptDialog } from './dialogs';
 import { clear, h, icon, put } from './dom';
@@ -235,23 +236,40 @@ export class Sidebar {
       h('h3', { class: 'side-h' }, `배치된 가구 (${sc.furniture.length})`),
       sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다. 가구는 작성자가 사진을 보고 추가합니다.'),
       h('h3', { class: 'side-h' }, `우리 가구 목록 (${MY_FURNITURE.length})`),
-      h('p', { class: 'muted small' }, '가지고 있거나 살 가구입니다. 아직 도면에 놓지 않았습니다.'),
+      h('p', { class: 'muted small' }, '가지고 있거나 살 가구입니다. 누르면 지금 보이는 평면도 가운데에 놓입니다. 놓은 뒤 끌어서 옮기고, R 키나 속성 카드에서 돌릴 수 있습니다.'),
       h(
         'ul',
         { class: 'item-list' },
-        ...MY_FURNITURE.map((pr) =>
-          h(
+        ...MY_FURNITURE.map((pr) => {
+          const placed = sc.furniture.find((f) => f.presetKey === pr.key);
+          return h(
             'li',
             null,
             h(
-              'div',
-              { class: 'item' },
+              'button',
+              {
+                type: 'button',
+                class: 'item',
+                title: placed ? '도면에서 이 가구 선택' : '도면에 놓기',
+                onclick: () => {
+                  if (placed) {
+                    store.select({ kind: 'furniture', id: placed.id });
+                  } else {
+                    const c = this.ctx.viewCenter();
+                    const f = createFurniture(pr, Math.round(c.x / 50) * 50, Math.round(c.y / 50) * 50);
+                    store.commit(`${pr.name} 놓기`, (pp) => activeScenario(pp).furniture.push(f));
+                    store.setUI({ mode: 'edit' });
+                    store.select({ kind: 'furniture', id: f.id });
+                  }
+                  this.ctx.closePanels();
+                },
+              },
               h('span', { class: 'swatch', style: `background:${pr.color}` }),
               h('span', { class: 'item-name' }, pr.name),
-              h('span', { class: 'item-sub' }, `${pr.w}×${pr.d}×${pr.h}`),
+              h('span', { class: 'item-sub' }, placed ? '놓음 · 선택' : `${pr.w}×${pr.d}×${pr.h} · 놓기`),
             ),
-          ),
-        ),
+          );
+        }),
       ),
     );
   }
