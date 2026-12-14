@@ -9,6 +9,7 @@
 import { applySolve, type SizeTarget, solveMeasurements } from './measure-solver';
 import type { Project, Room } from './project';
 import { roomPolygon, roomSize } from '../models/room';
+import { syncWallLengths } from '../models/wall';
 
 interface RoomDim {
   room: string;
@@ -24,6 +25,8 @@ export const USER_MEASUREMENTS: RoomDim[] = [
   { room: '발코니', dim: 'w', value: 2450 },
   { room: '발코니', dim: 'd', value: 1040 },
   { room: '거실', dim: 'w', value: 3870 },
+  // 북쪽 벽면(안방 북쪽 벽 줄)~남쪽 창 벽면. 주방 경계를 그 줄로 옮긴 뒤 적용 (alignLivingKitchenBoundary)
+  { room: '거실', dim: 'd', value: 4120 },
   { room: '작은방 1', dim: 'w', value: 2680 },
   // 작은방1 2570 · 작은방2(문 쪽) 2620 실측 → 두 방이 같은 벽 줄이라 평균 2595 (사용자 결정)
   { room: '작은방 1', dim: 'd', value: 2595 },
@@ -37,12 +40,13 @@ export const USER_FIXTURES: { name: string; room: string; w: number; d: number; 
   { name: '작은방2 붙박이장', room: '작은방 2', w: 1560, d: 730, corner: 'ne' },
 ];
 
-/** key 가 메모에 이미 있으면 추가하지 않음 */
-export const USER_MEMOS: { room: string; key: string; text: string }[] = [
+/** key 가 메모에 이미 있으면 추가하지 않음. stale 에 맞는 예전 줄은 지움 */
+export const USER_MEMOS: { room: string; key: string; text: string; stale?: RegExp }[] = [
   {
     room: '거실',
-    key: '4120',
-    text: '실측: 가로 3870, 세로 4120(북쪽 벽면~남쪽 창 벽면). 안방 2970·발코니 1040 실측과 10mm 차이(오차 범위). 주방과의 경계(점선)는 임의 구분이라 방 세로는 더 길게 표시됨.',
+    key: '경계를 안방 북쪽 벽 줄로',
+    text: '실측: 가로 3870, 세로 4120(북쪽 벽 줄~남쪽 창 벽면). 주방과의 경계를 안방 북쪽 벽 줄로 맞춤, 안방·발코니 사이 벽 두께 110(추정)으로 안방 2970·발코니 1040과 함께 맞춤(사용자 결정).',
+    stale: /^실측[^\n]*4120[^\n]*$/,
   },
   { room: '작은방 1', key: '2595', text: '세로 실측 2570 / 작은방2 문 쪽 2620 → 두 방 북·남 벽이 같은 줄이라 평균 2595로 맞춤(사용자 결정).' },
   {
@@ -57,6 +61,8 @@ const findRoom = (p: Project, name: string): Room | undefined => p.rooms.find((r
 /** 실측값 적용. 바뀐 항목 설명을 반환 (없으면 빈 배열) */
 export function applyUserMeasurements(p: Project): string[] {
   const changed: string[] = [];
+  if (alignLivingKitchenBoundary(p)) changed.push('주방·거실 경계를 안방 북쪽 벽 줄로');
+  if (balconyWallThickness(p)) changed.push('안방·발코니 사이 벽 두께 110');
   for (const m of USER_MEASUREMENTS) {
     const r = findRoom(p, m.room);
     if (!r) continue;
@@ -107,7 +113,70 @@ export function applyUserMeasurements(p: Project): string[] {
   for (const mm of USER_MEMOS) {
     const r = findRoom(p, mm.room);
     if (!r || (r.memo ?? '').includes(mm.key)) continue;
-    r.memo = r.memo ? `${r.memo.trim()}\n${mm.text}` : mm.text;
+    const kept = (r.memo ?? '')
+      .split('\n')
+      .filter((line) => line.trim() && !(mm.stale && mm.stale.test(line.trim())))
+      .join('\n');
+    r.memo = kept ? `${kept}\n${mm.text}` : mm.text;
+  }
+  return changed;
+}
+
+/**
+ * 주방·거실 경계(벽 없는 점선)를 안방 북쪽 벽 줄로 내림 (사용자 결정: 거실 세로 = 그 줄~남쪽 창 벽).
+ * 경계 양 끝점을 바로 남쪽의 거실 꼭짓점(안방 북쪽 벽 줄 위)에 합친다. 이미 맞으면 아무것도 안 함.
+ */
+export function alignLivingKitchenBoundary(p: Project): boolean {
+  const living = findRoom(p, '거실');
+  const kitchen = findRoom(p, '주방/식당');
+  const master = findRoom(p, '안방');
+  if (!living || !kitchen || !master) return false;
+  const vmap = new Map(p.vertices.map((v) => [v.id, v]));
+  const lineY = Math.min(...roomPolygon(p, master).map((q) => q.y));
+  const boundary = p.walls.find(
+    (w) => w.kind === 'virtual' && living.vertexIds.includes(w.a) && living.vertexIds.includes(w.b) && kitchen.vertexIds.includes(w.a) && kitchen.vertexIds.includes(w.b),
+  );
+  if (!boundary) return false;
+  const ends = [boundary.a, boundary.b];
+  const merges = new Map<string, string>();
+  for (const id of ends) {
+    const v = vmap.get(id)!;
+    if (v.y >= lineY - 1) return false; // 이미 맞음
+    const i = living.vertexIds.indexOf(id);
+    const n = living.vertexIds.length;
+    const nb = [living.vertexIds[(i + 1) % n], living.vertexIds[(i - 1 + n) % n]].filter((x) => !ends.includes(x));
+    const target = nb.map((x) => vmap.get(x)!).find((q) => Math.abs(q.x - v.x) < 1 && Math.abs(q.y - lineY) < 1);
+    if (!target) return false;
+    merges.set(id, target.id);
+  }
+  const mapId = (id: string) => merges.get(id) ?? id;
+  for (const w of p.walls) {
+    w.a = mapId(w.a);
+    w.b = mapId(w.b);
+  }
+  const removed = new Set(p.walls.filter((w) => w.a === w.b).map((w) => w.id));
+  if (p.openings.some((o) => removed.has(o.wallId))) return false; // 문이 걸린 벽은 건드리지 않음 (이 집에는 없음)
+  p.walls = p.walls.filter((w) => !removed.has(w.id));
+  for (const r of p.rooms) {
+    const ids = r.vertexIds.map(mapId);
+    r.vertexIds = ids.filter((id, i) => id !== ids[(i - 1 + ids.length) % ids.length]);
+  }
+  p.vertices = p.vertices.filter((v) => !merges.has(v.id));
+  syncWallLengths(p);
+  return true;
+}
+
+/** 안방·발코니 사이 벽 두께 100(추정) → 110: 안방 2970 + 벽 + 발코니 1040 = 거실 세로 4120 (사용자 결정) */
+export function balconyWallThickness(p: Project): boolean {
+  const master = findRoom(p, '안방');
+  const balcony = findRoom(p, '발코니');
+  if (!master || !balcony) return false;
+  let changed = false;
+  for (const w of p.walls) {
+    const shared = master.vertexIds.includes(w.a) && master.vertexIds.includes(w.b) && balcony.vertexIds.includes(w.a) && balcony.vertexIds.includes(w.b);
+    if (!shared || w.kind === 'virtual' || w.thickness.status === 'measured' || w.thickness.value === 110) continue;
+    w.thickness = { value: 110, status: 'estimated' };
+    changed = true;
   }
   return changed;
 }
