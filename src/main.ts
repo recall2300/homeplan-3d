@@ -27,13 +27,14 @@ async function boot(): Promise<void> {
   const kv = browserKV();
   const sharedPromise = loadError ? Promise.resolve(null) : fetchSharedProject();
   let sharedHandled = !!loadError;
+  let firstShared: Project | null = null;
   if (!project && !loadError) {
     sharedHandled = true;
     const shared = await sharedPromise;
     if (shared && decideShared(null, shared, readSharedMeta(kv)) === 'use-shared') {
       project = shared;
+      firstShared = cloneProject(shared);
       adapter.save(shared);
-      writeSharedMeta(kv, shared, shared);
     }
   }
   if (!project) {
@@ -46,8 +47,15 @@ async function boot(): Promise<void> {
   const loaded = sharedHandled ? null : cloneProject(project);
   const app = new App(mount, adapter, persistent, project);
   (window as unknown as { homeplan: App }).homeplan = app;
-  app.onSharedReplaced = () => autoFixes(app);
-  autoFixes(app);
+  // 공유본을 받은 뒤 자동 보정까지 끝난 상태를 기준으로 기록
+  // (그래야 다음 공유본이 나왔을 때 '사용자가 고친 것'으로 오해하지 않고 조용히 업데이트)
+  const afterShared = (shared: Project) => {
+    autoFixes(app);
+    writeSharedMeta(kv, shared, app.store.project);
+  };
+  app.onSharedReplaced = afterShared;
+  if (firstShared) afterShared(firstShared);
+  else autoFixes(app);
   // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 새 도면이 올라왔는지 확인 (최대 2분에 한 번)
   let lastCheck = Date.now();
   document.addEventListener('visibilitychange', () => {
@@ -63,9 +71,13 @@ async function boot(): Promise<void> {
   }
   const shared = loaded ? await sharedPromise : null;
   const decision = shared && loaded ? decideShared(loaded, shared, readSharedMeta(kv)) : 'keep';
-  if (shared && decision === 'use-shared') {
+  // 받을 공유본에 같은 자동 보정을 적용하면 지금 도면과 같다면 → 이미 최신 (묻지 않음)
+  const sameAfterFixes = shared ? projectFingerprint(withAutoFixes(shared)) === projectFingerprint(app.store.project) : false;
+  if (shared && sameAfterFixes) {
+    writeSharedMeta(kv, shared, app.store.project);
+  } else if (shared && decision === 'use-shared') {
     app.replaceWithShared(shared, true);
-    autoFixes(app);
+    afterShared(shared);
   } else if (shared && decision === 'keep' && loaded && loaded.id !== shared.id && projectFingerprint(loaded) !== projectFingerprint(shared)) {
     // 다른 프로젝트를 열고 있음: 최신 도면이 있다고만 알림
     toast('작성자가 올린 최신 도면이 있습니다', 8000, { label: '받기', run: () => app.updateFromShared(true) });
@@ -79,12 +91,22 @@ async function boot(): Promise<void> {
     );
     if (ok) {
       app.replaceWithShared(shared);
+      afterShared(shared);
     } else {
       writeSharedMeta(kv, shared, null);
     }
   }
   registerServiceWorker();
   requestPersistentStorage();
+}
+
+/** 공유본에 시작 시 자동 보정을 미리 적용한 사본 (비교용) */
+function withAutoFixes(p: Project): Project {
+  const c = cloneProject(p);
+  applyPhotoFixes(c);
+  applyUserMeasurements(c);
+  planReconcile(c)?.apply(c);
+  return c;
 }
 
 /**

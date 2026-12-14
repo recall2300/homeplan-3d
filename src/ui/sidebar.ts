@@ -9,10 +9,10 @@ import {
   ROOM_TYPE_LABEL,
   uid,
 } from '../core/project';
-import { roomAreaM2 } from '../models/room';
+import { roomAreaM2, roomAt } from '../models/room';
 import { confirmDialog, promptDialog } from './dialogs';
 import { clear, h, icon, put } from './dom';
-import { button, select } from './fields';
+import { button, fold, select } from './fields';
 import type { InspectorCtx } from './inspector';
 
 export interface SidebarCtx extends InspectorCtx {
@@ -34,7 +34,13 @@ export class Sidebar {
     this.summaryEl = h('div', { class: 'side-summary' });
     this.tabsEl = h('div', { class: 'tabs', role: 'tablist' });
     this.body = h('div', { class: 'side-body' });
-    this.el = h('nav', { class: 'sidebar', 'aria-label': '목록' }, this.summaryEl, this.tabsEl, this.body);
+    const head = h(
+      'div',
+      { class: 'side-head' },
+      h('h2', null, '목록'),
+      button(icon('close'), () => ctx.store.setUI({ panel: 'none' }), { class: 'icon-btn', title: '닫기', 'aria-label': '목록 닫기' }),
+    );
+    this.el = h('nav', { class: 'sidebar', 'aria-label': '목록' }, head, this.summaryEl, this.tabsEl, this.body);
   }
 
   setTab(t: Tab): void {
@@ -79,7 +85,12 @@ export class Sidebar {
   private renderSummary(): void {
     const p = this.ctx.store.project;
     const total = p.rooms.reduce((a, r) => a + roomAreaM2(p, r), 0);
-    const ch = p.defaultCeilingHeight;
+    // 천장: 방별 값의 범위 (실측 방이 있으면 함께 반영)
+    const chs = p.rooms.map((r) => r.ceilingHeight);
+    const lo = Math.min(...chs.map((c) => c.value));
+    const hi = Math.max(...chs.map((c) => c.value));
+    const allMeasured = chs.length > 0 && chs.every((c) => c.status === 'measured');
+    const chText = lo === hi ? (lo / 1000).toFixed(2) : `${(lo / 1000).toFixed(2)}~${(hi / 1000).toFixed(2)}`;
     clear(this.summaryEl);
     put(
       this.summaryEl,
@@ -89,7 +100,7 @@ export class Sidebar {
         'div',
         { class: 'sum-stats' },
         h('div', null, h('b', null, String(p.rooms.length)), h('span', null, '공간')),
-        h('div', null, h('b', null, (ch.value / 1000).toFixed(2)), h('span', null, `천장 m${ch.status === 'measured' ? '' : ' (추정)'}`)),
+        h('div', { title: allMeasured ? '모든 방 실측' : '실측한 방과 추정값이 섞여 있음' }, h('b', { class: lo === hi ? '' : 'narrow' }, chText), h('span', null, `천장 m${allMeasured ? '' : ' · 일부 추정'}`)),
         h('div', null, h('b', null, String(activeScenario(p).furniture.length)), h('span', null, '가구')),
       ),
       button(h('span', null, icon('refresh', 16), '최신 도면 받기'), () => this.ctx.updateShared(), {
@@ -217,8 +228,9 @@ export class Sidebar {
         ),
       );
     }
+    const simple = p.scenarios.length <= 1 && sc.furniture.length === 0;
     this.body.append(
-      scenarioBox,
+      simple ? fold('배치안 관리', scenarioBox) : scenarioBox,
       h('h3', { class: 'side-h' }, `배치된 가구 (${sc.furniture.length})`),
       sc.furniture.length ? list : h('p', { class: 'muted' }, '아직 가구가 없습니다. 가구는 작성자가 사진을 보고 추가합니다.'),
     );
@@ -263,32 +275,48 @@ export class Sidebar {
       store.select({ kind: 'fixture', id: fx.id });
       this.ctx.closePanels();
     });
-    const list = h('ul', { class: 'item-list' });
+    // 방별로 묶어 표시 (방 밖 설비는 '기타')
+    const groups = new Map<string, Fixture[]>();
     for (const fx of p.fixtures) {
-      list.append(
-        h(
-          'li',
-          null,
-          h(
-            'button',
-            {
-              type: 'button',
-              class: `item${sel?.kind === 'fixture' && sel.id === fx.id ? ' active' : ''}`,
-              onclick: () => {
-                store.select({ kind: 'fixture', id: fx.id });
-                this.ctx.closePanels();
-              },
-            },
-            h('span', { class: `type-dot ft-${fx.type}` }),
-            h('span', { class: 'item-name' }, fx.name),
-            h('span', { class: 'item-sub' }, FIXTURE_TYPE_LABEL[fx.type]),
-          ),
-        ),
-      );
+      const name = roomAt(p, { x: fx.x, y: fx.y })?.name ?? '기타';
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name)!.push(fx);
     }
-    this.body.append(
-      h('div', { class: 'add-row' }, typeSel, add),
-      h('p', { class: 'muted small' }, '콘센트·랜포트·스위치·에어컨·붙박이장·배관·기둥 등. 추가 후 위치와 높이를 입력하세요. 콘센트·랜·스위치는 가구 충돌 검사에서 제외됩니다.'),
+    const order = [...p.rooms.map((r) => r.name), '기타'].filter((n) => groups.has(n));
+    const list = h('div', { class: 'fx-groups' });
+    for (const name of order) {
+      const items = groups.get(name)!;
+      const ul = h('ul', { class: 'item-list' });
+      for (const fx of items) {
+        ul.append(
+          h(
+            'li',
+            null,
+            h(
+              'button',
+              {
+                type: 'button',
+                class: `item${sel?.kind === 'fixture' && sel.id === fx.id ? ' active' : ''}`,
+                onclick: () => {
+                  store.select({ kind: 'fixture', id: fx.id });
+                  this.ctx.closePanels();
+                },
+              },
+              h('span', { class: `type-dot ft-${fx.type}` }),
+              h('span', { class: 'item-name' }, fx.name),
+              h('span', { class: 'item-sub' }, FIXTURE_TYPE_LABEL[fx.type]),
+            ),
+          ),
+        );
+      }
+      list.append(h('h3', { class: 'side-h' }, `${name} `, h('span', { class: 'muted' }, String(items.length))), ul);
+    }
+    // 설비 추가는 편집 모드에서만
+    const edit = store.ui.mode === 'edit';
+    put(
+      this.body,
+      edit ? h('div', { class: 'add-row' }, typeSel, add) : null,
+      edit ? h('p', { class: 'muted small' }, '콘센트·랜포트·스위치·에어컨·붙박이장·배관·기둥 등. 추가 후 위치와 높이를 입력하세요. 콘센트·랜·스위치는 가구 충돌 검사에서 제외됩니다.') : null,
       list,
     );
   }

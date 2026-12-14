@@ -295,9 +295,9 @@ const project = {
   schemaVersion: 1,
   id: 'prj_default',
   info: {
-    name: '망포동 726 104동',
-    address: '망포동 726 104동',
-    memo: '평면도 이미지 비율 기반 추정 구조 (약 23mm/px). 모든 치수는 추정값이며 실측 후 수정 필요.',
+    name: '우리집',
+    address: '',
+    memo: '평면도 이미지 비율(약 23mm/px) 기반 구조. 실측값은 앱이 시작할 때 반영됨 — 실측 표시가 없는 치수는 추정값.',
     createdAt: '2026-12-13T00:00:00.000Z',
     updatedAt: '2026-12-13T00:00:00.000Z',
   },

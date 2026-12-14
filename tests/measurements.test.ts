@@ -13,14 +13,14 @@ const loadShared = (): Project => parseProjectJson(JSON.stringify(sharedJson))!;
 
 function expectAllMeasured(p: Project): void {
   for (const m of USER_MEASUREMENTS) {
-    const r = p.rooms.find((x) => x.name === m.room)!;
+    const r = p.rooms.find((x) => x.id === m.room)!;
     const s = roomSize(p, r);
     expect(Math.abs((m.dim === 'w' ? s.innerWidth : s.innerDepth) - m.value), `${m.room} ${m.dim}`).toBeLessThan(1);
     expect((m.dim === 'w' ? r.innerWidth : r.innerDepth).status).toBe('measured');
   }
-  for (const c of USER_CEILINGS) expect(p.rooms.find((x) => x.name === c.room)!.ceilingHeight).toEqual({ value: c.value, status: 'measured' });
+  for (const c of USER_CEILINGS) expect(p.rooms.find((x) => x.id === c.room)!.ceilingHeight).toEqual({ value: c.value, status: 'measured' });
   for (const f of USER_FIXTURES) {
-    const fx = p.fixtures.find((x) => x.name === f.name)!;
+    const fx = p.fixtures.find((x) => x.id === f.id)!;
     expect([fx.w, fx.d, fx.status]).toEqual([f.w, f.d, 'measured']);
   }
 }
@@ -53,9 +53,23 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
 
   it('예전 실측값이 저장된 기기 데이터도 새 값으로 바뀐다', () => {
     const p = loadShared();
-    const r = p.rooms.find((x) => x.name === '작은방 1')!;
+    const r = p.rooms.find((x) => x.id === 'room_bed1')!;
     r.innerDepth = { value: 2570, status: 'measured' };
     expect(applyUserMeasurements(p)).toContain('작은방 1 세로 2,595');
     expectAllMeasured(p);
+  });
+});
+
+describe('기본 도면 = 배포 공유본', () => {
+  it('새 프로젝트(기본 도면 + 보정 + 실측)와 공유본의 구조가 같다', () => {
+    const d = loadDefault();
+    applyPhotoFixes(d);
+    applyUserMeasurements(d);
+    const s = loadShared();
+    const pts = (p: Project) => p.vertices.map((v) => `${v.id}:${Math.round(v.x)},${Math.round(v.y)}`).sort();
+    expect(pts(s)).toEqual(pts(d));
+    const fx = (p: Project) => p.fixtures.map((f) => `${f.name}:${Math.round(f.x)},${Math.round(f.y)},${f.w},${f.d}`).sort();
+    expect(fx(s)).toEqual(fx(d));
+    expect(s.info.name).toBe('우리집');
   });
 });

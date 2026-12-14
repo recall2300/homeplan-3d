@@ -10,7 +10,9 @@ import { applySolve, type SizeTarget, solveMeasurements } from './measure-solver
 import type { Project, Room } from './project';
 import { roomPolygon, roomSize } from '../models/room';
 import { syncWallLengths } from '../models/wall';
+import { fitFixturesToWalls } from './fit-fixtures';
 
+/** 방은 고유 id로 지정 (이름을 바꿔도 적용되도록) */
 interface RoomDim {
   room: string;
   /** w = 안쪽 가로(x), d = 안쪽 세로(y) */
@@ -20,47 +22,55 @@ interface RoomDim {
 
 /** 받은 순서대로 적용 (앞의 값이 뒤의 값보다 먼저 고정됨) */
 export const USER_MEASUREMENTS: RoomDim[] = [
-  { room: '안방', dim: 'w', value: 3590 },
-  { room: '안방', dim: 'd', value: 2970 },
-  { room: '발코니', dim: 'w', value: 2450 },
-  { room: '발코니', dim: 'd', value: 1040 },
-  { room: '거실', dim: 'w', value: 3870 },
+  { room: 'room_master', dim: 'w', value: 3590 },
+  { room: 'room_master', dim: 'd', value: 2970 },
+  { room: 'room_balcony', dim: 'w', value: 2450 },
+  { room: 'room_balcony', dim: 'd', value: 1040 },
+  { room: 'room_living', dim: 'w', value: 3870 },
   // 북쪽 벽면(안방 북쪽 벽 줄)~남쪽 창 벽면. 주방 경계를 그 줄로 옮긴 뒤 적용 (alignLivingKitchenBoundary)
-  { room: '거실', dim: 'd', value: 4120 },
-  { room: '작은방 1', dim: 'w', value: 2680 },
+  { room: 'room_living', dim: 'd', value: 4120 },
+  { room: 'room_bed1', dim: 'w', value: 2680 },
   // 작은방1 2570 · 작은방2(문 쪽) 2620 실측 → 두 방이 같은 벽 줄이라 평균 2595 (사용자 결정)
-  { room: '작은방 1', dim: 'd', value: 2595 },
-  { room: '작은방 2', dim: 'w', value: 2700 },
+  { room: 'room_bed1', dim: 'd', value: 2595 },
+  { room: 'room_bed2', dim: 'w', value: 2700 },
 ];
 
-export const USER_CEILINGS: { room: string; value: number }[] = [{ room: '안방', value: 2290 }];
+export const USER_CEILINGS: { room: string; value: number }[] = [{ room: 'room_master', value: 2290 }];
 
 /** 실측한 설비: 방 안 모서리(벽면)에 붙여 배치 */
-export const USER_FIXTURES: { name: string; room: string; w: number; d: number; corner: 'ne' }[] = [
-  { name: '작은방2 붙박이장', room: '작은방 2', w: 1560, d: 730, corner: 'ne' },
+export const USER_FIXTURES: { id: string; name: string; room: string; w: number; d: number; corner: 'ne' }[] = [
+  { id: 'fx11', name: '작은방2 붙박이장', room: 'room_bed2', w: 1560, d: 730, corner: 'ne' },
 ];
 
 /** key 가 메모에 이미 있으면 추가하지 않음. stale 에 맞는 예전 줄은 지움 */
 export const USER_MEMOS: { room: string; key: string; text: string; stale?: RegExp }[] = [
   {
-    room: '거실',
+    room: 'room_living',
     key: '경계를 안방 북쪽 벽 줄로',
     text: '실측: 가로 3870, 세로 4120(북쪽 벽 줄~남쪽 창 벽면). 주방과의 경계를 안방 북쪽 벽 줄로 맞춤, 안방·발코니 사이 벽 두께 110(추정)으로 안방 2970·발코니 1040과 함께 맞춤(사용자 결정).',
     stale: /^실측[^\n]*4120[^\n]*$/,
   },
-  { room: '작은방 1', key: '2595', text: '세로 실측 2570 / 작은방2 문 쪽 2620 → 두 방 북·남 벽이 같은 줄이라 평균 2595로 맞춤(사용자 결정).' },
+  { room: 'room_bed1', key: '2595', text: '세로 실측 2570 / 작은방2 문 쪽 2620 → 두 방 북·남 벽이 같은 줄이라 평균 2595로 맞춤(사용자 결정).' },
   {
-    room: '작은방 2',
+    room: 'room_bed2',
     key: '2595',
     text: '가로 실측 2700. 세로는 문 쪽 실측 2620 / 작은방1 2570 → 평균 2595로 맞춤(사용자 결정). 붙박이장 쪽 북쪽 벽은 외벽(200)이라 방 세로가 50 짧게 계산됨. 붙박이장 실측 1560×730.',
   },
 ];
 
-const findRoom = (p: Project, name: string): Room | undefined => p.rooms.find((r) => r.name === name);
+const findRoom = (p: Project, id: string): Room | undefined => p.rooms.find((r) => r.id === id);
 
 /** 실측값 적용. 바뀐 항목 설명을 반환 (없으면 빈 배열) */
 export function applyUserMeasurements(p: Project): string[] {
   const changed: string[] = [];
+  // 공개 사이트에 주소가 보이지 않게 (사용자 결정: 이름 '우리집')
+  // (예전 기본 이름은 'OO동 지번 OOO동' 형태 → 이 형태면 바꿈)
+  const addr = /\S+동\s*\d+[\s-]*\d*\s*\d+동/;
+  if (addr.test(p.info.name) || addr.test(p.info.address)) {
+    if (addr.test(p.info.name)) p.info.name = '우리집';
+    if (addr.test(p.info.address)) p.info.address = '';
+    changed.push('이름을 우리집으로');
+  }
   if (alignLivingKitchenBoundary(p)) changed.push('주방·거실 경계를 안방 북쪽 벽 줄로');
   if (balconyWallThickness(p)) changed.push('안방·발코니 사이 벽 두께 110');
   for (const m of USER_MEASUREMENTS) {
@@ -74,16 +84,16 @@ export function applyUserMeasurements(p: Project): string[] {
     const res = solveMeasurements(p, target);
     if (!res.ok) continue; // 구조상 맞출 수 없음: 데이터를 억지로 바꾸지 않음
     applySolve(p, res, target, 'measured');
-    changed.push(`${m.room} ${m.dim === 'w' ? '가로' : '세로'} ${m.value.toLocaleString('ko-KR')}`);
+    changed.push(`${r.name} ${m.dim === 'w' ? '가로' : '세로'} ${m.value.toLocaleString('ko-KR')}`);
   }
   for (const c of USER_CEILINGS) {
     const r = findRoom(p, c.room);
     if (!r || (r.ceilingHeight.status === 'measured' && r.ceilingHeight.value === c.value)) continue;
     r.ceilingHeight = { value: c.value, status: 'measured' };
-    changed.push(`${c.room} 천장 ${c.value.toLocaleString('ko-KR')}`);
+    changed.push(`${r.name} 천장 ${c.value.toLocaleString('ko-KR')}`);
   }
   for (const f of USER_FIXTURES) {
-    const fx = p.fixtures.find((x) => x.name === f.name);
+    const fx = p.fixtures.find((x) => x.id === f.id) ?? p.fixtures.find((x) => x.name === f.name);
     const r = findRoom(p, f.room);
     if (!fx || !r) continue;
     const poly = roomPolygon(p, r);
@@ -110,6 +120,8 @@ export function applyUserMeasurements(p: Project): string[] {
     Object.assign(fx, { w: f.w, d: f.d, x, y, rotation: 0, status: 'measured' });
     changed.push(`${f.name} ${f.w.toLocaleString('ko-KR')}×${f.d}`);
   }
+  const fitted = fitFixturesToWalls(p);
+  if (fitted.length) changed.push(`벽에 박힌 설비 ${fitted.length}개 맞춤`);
   for (const mm of USER_MEMOS) {
     const r = findRoom(p, mm.room);
     if (!r || (r.memo ?? '').includes(mm.key)) continue;
@@ -127,9 +139,9 @@ export function applyUserMeasurements(p: Project): string[] {
  * 경계 양 끝점을 바로 남쪽의 거실 꼭짓점(안방 북쪽 벽 줄 위)에 합친다. 이미 맞으면 아무것도 안 함.
  */
 export function alignLivingKitchenBoundary(p: Project): boolean {
-  const living = findRoom(p, '거실');
-  const kitchen = findRoom(p, '주방/식당');
-  const master = findRoom(p, '안방');
+  const living = findRoom(p, 'room_living');
+  const kitchen = findRoom(p, 'room_kitchen');
+  const master = findRoom(p, 'room_master');
   if (!living || !kitchen || !master) return false;
   const vmap = new Map(p.vertices.map((v) => [v.id, v]));
   const lineY = Math.min(...roomPolygon(p, master).map((q) => q.y));
@@ -168,8 +180,8 @@ export function alignLivingKitchenBoundary(p: Project): boolean {
 
 /** 안방·발코니 사이 벽 두께 100(추정) → 110: 안방 2970 + 벽 + 발코니 1040 = 거실 세로 4120 (사용자 결정) */
 export function balconyWallThickness(p: Project): boolean {
-  const master = findRoom(p, '안방');
-  const balcony = findRoom(p, '발코니');
+  const master = findRoom(p, 'room_master');
+  const balcony = findRoom(p, 'room_balcony');
   if (!master || !balcony) return false;
   let changed = false;
   for (const w of p.walls) {
@@ -179,4 +191,10 @@ export function balconyWallThickness(p: Project): boolean {
     changed = true;
   }
   return changed;
+}
+
+/** 채팅으로 받은 기준 실측값인지 (앱에서 바꿔도 다시 열면 이 값으로 돌아감 → 편집 잠금용) */
+export function userMeasuredValue(roomId: string, what: 'w' | 'd' | 'ceiling'): number | null {
+  if (what === 'ceiling') return USER_CEILINGS.find((c) => c.room === roomId)?.value ?? null;
+  return USER_MEASUREMENTS.find((m) => m.room === roomId && m.dim === what)?.value ?? null;
 }

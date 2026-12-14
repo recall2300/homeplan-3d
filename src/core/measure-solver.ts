@@ -12,6 +12,7 @@
 import type { Vec2 } from './geometry';
 import { type Measured, type Project, cloneProject } from './project';
 import { roomPolygon, roomSize } from '../models/room';
+import { fitFixturesToWalls } from './fit-fixtures';
 import { type VertexMoves, applyVertexMoves, syncWallLengths, wallGeom } from '../models/wall';
 
 export type SizeTarget =
@@ -283,9 +284,27 @@ export function applySolve(p: Project, r: SolveResult, priority?: SizeTarget, pr
   }
   applyVertexMoves(p, r.moves);
   for (const fx of p.fixtures) {
-    const n = r.map({ x: fx.x, y: fx.y });
-    fx.x = Math.round(n.x);
-    fx.y = Math.round(n.y);
+    const rot = ((Math.round(fx.rotation) % 360) + 360) % 360;
+    const small = fx.type === 'outlet' || fx.type === 'lan' || fx.type === 'switch';
+    if (fx.status === 'measured' || small || rot % 90 !== 0) {
+      // 크기 고정: 중심만 이동
+      const n = r.map({ x: fx.x, y: fx.y });
+      fx.x = Math.round(n.x);
+      fx.y = Math.round(n.y);
+      continue;
+    }
+    // 추정 크기 설비: 양 끝을 각각 옮겨 공간이 줄면 같이 줄어듦 (벽을 뚫지 않게)
+    const swap = rot === 90 || rot === 270;
+    const hw = (swap ? fx.d : fx.w) / 2;
+    const hd = (swap ? fx.w : fx.d) / 2;
+    const a = r.map({ x: fx.x - hw, y: fx.y - hd });
+    const b = r.map({ x: fx.x + hw, y: fx.y + hd });
+    const bw = Math.round(b.x - a.x);
+    const bd = Math.round(b.y - a.y);
+    fx.x = Math.round((a.x + b.x) / 2);
+    fx.y = Math.round((a.y + b.y) / 2);
+    fx.w = swap ? bd : bw;
+    fx.d = swap ? bw : bd;
   }
   for (const o of p.openings) {
     const w = p.walls.find((x) => x.id === o.wallId);
@@ -313,6 +332,7 @@ export function applySolve(p: Project, r: SolveResult, priority?: SizeTarget, pr
     }
   }
   fitOpeningsToWalls(p);
+  fitFixturesToWalls(p);
   syncWallLengths(p);
   for (const room of p.rooms) {
     const s = roomSize(p, room);

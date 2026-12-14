@@ -52,7 +52,11 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 사진·실측으로 기본 도면이 틀린 것이 확인되면: (1) `scripts/build-default-project.ts` 수정·재생성 (2) 기존 사용자 데이터용 보정을 `core/fixes.ts`에 **멱등 함수**로 추가(조건이 맞을 때만, 꼭짓점·실측값은 건드리지 않음) → `main.ts`에서 시작 시 `store.commit`으로 1회 적용(되돌리기 가능) (3) `tests/fixes.test.ts`에 이전 형식 → 새 기본 도면 일치 테스트.
 
 ### 사용자 실측값 (채팅으로 받은 값 = 기준)
-사용자가 알려 준 실측값은 `core/measurements.ts`(`USER_MEASUREMENTS`·`USER_CEILINGS`·`USER_FIXTURES`·`USER_MEMOS`)에 **받은 순서대로** 추가한다. 기본 도면(`loadDefaultProject`)과 각 기기 저장 도면(시작 시 `autoFixes`) 모두에 `solveMeasurements`로 멱등 적용된다 — 기기마다 따로 고칠 필요 없음. 추가 후 `public/shared/project.json`에도 적용해 저장하고 `tests/measurements.test.ts`가 통과하는지 확인. 모순되는 실측(같은 벽 줄을 쓰는 방 등)은 추측하지 말고 사용자에게 확인.
+사용자가 알려 준 실측값은 `core/measurements.ts`(`USER_MEASUREMENTS`·`USER_CEILINGS`·`USER_FIXTURES`·`USER_MEMOS`, 방은 **id**로 지정)에 **받은 순서대로** 추가한다. 기본 도면(`loadDefaultProject` = 기본 JSON + 사진 보정 + 실측)과 각 기기 저장 도면(시작 시 `autoFixes`) 모두에 `solveMeasurements`로 멱등 적용된다 — 기기마다 따로 고칠 필요 없음. 이 값들은 속성 패널에서 잠김("실측 기준값").
+- 구조 결정(주방·거실 경계 이동, 안방·발코니 벽 110)도 같은 파일에 멱등 함수로 둔다.
+- 실측으로 방이 줄면 `applySolve`가 추정 설비의 양 끝을 함께 옮기고, `core/fit-fixtures.ts`가 벽을 뚫은 설비를 벽면까지 줄인다(실측·벽 속·벽걸이·배관·기둥 제외).
+- **배포 공유본 = 기본 도면 + 보정 + 실측**으로 다시 만든다(공유본의 설정·설비 메모·설비 id만 유지). `tests/measurements.test.ts`가 둘이 같은지 검사.
+- 모순되는 실측(같은 벽 줄을 쓰는 방 등)은 추측하지 말고 사용자에게 확인.
 
 ### 스키마 변경 절차
 1. `SCHEMA_VERSION` 증가 2. `storage/migrate.ts`의 `MIGRATIONS[이전버전]` 추가 3. `storage/validate.ts` 갱신 4. 이전 버전 JSON 불러오기 테스트 추가 5. `scripts/build-default-project.ts` 출력 갱신.
@@ -92,7 +96,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 사진 작업 규칙: 구조(문·벽)뿐 아니라 **보이는 콘센트·스위치·단자도 `fixtures`로 추가**. 불확실하면 추측하지 말고 사용자에게 확인. 기본 도면 스크립트 + fixes 보정 + 테스트 세트로.
 - 사용자 응답·UI는 항상 한국어. 개인정보(이메일, 호수) 노출 금지 — git 작성자는 noreply 주소.
 
-- **배포 공유본(2026-12-14):** `public/shared/project.json` = 사용자 브라우저 도면(실측 안방 3590×2970·천장 2290, 발코니 2450×1040 포함, 호수 제거). 처음 여는 기기는 이 도면으로 열림. 기본 도면 구조를 고치면 이 파일에도 반영되도록(앱 시작 시 `core/fixes.ts` 보정이 적용됨) 하거나 사용자 도면으로 다시 내보낼 것. 공개 저장소이므로 호수·개인정보를 넣지 말 것.
+- **배포 공유본(2026-12-14):** `public/shared/project.json` = 기본 도면 + 사진 보정 + 채팅 실측값. 프로젝트 이름은 **'우리집'**(주소 비공개, 사용자 결정 — 예전 주소 형태 이름은 시작 시 자동 변경). 코드·문서에도 주소를 쓰지 말 것. 처음 여는 기기는 이 도면으로 열림. 기본 도면 구조를 고치면 이 파일에도 반영되도록(앱 시작 시 `core/fixes.ts` 보정이 적용됨) 하거나 사용자 도면으로 다시 내보낼 것. 공개 저장소이므로 호수·개인정보를 넣지 말 것.
 
 ## 향후 작업 후보
 - NAS 동기화 어댑터 (`StorageAdapter` 구현: WebDAV/간단한 REST), 충돌 시 버전 비교

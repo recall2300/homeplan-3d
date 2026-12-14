@@ -120,7 +120,7 @@ export class Renderer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile() ? 1.5 : 2));
     // 그림자: 데스크톱 + 사실적 보기에서만. 장면이 바뀔 때만 그림자 지도를 다시 계산
     this.renderer.shadowMap.enabled = this.canShadow;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.className = 'plan3d';
     container.append(this.renderer.domElement);

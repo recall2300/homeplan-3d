@@ -710,7 +710,7 @@ export class App {
   }
 
   /** 공유본으로 바꾼 뒤 실행 (main.ts: 시작 시 자동 보정) */
-  onSharedReplaced: (() => void) | null = null;
+  onSharedReplaced: ((shared: Project) => void) | null = null;
   private sharedBusy = false;
 
   /**
@@ -761,7 +761,7 @@ export class App {
 
   private applyShared(p: Project, quiet: boolean): void {
     this.replaceWithShared(p, quiet);
-    this.onSharedReplaced?.();
+    this.onSharedReplaced?.(p);
   }
 
   /** 공유본으로 교체 (확인은 호출하는 쪽에서) */
@@ -770,7 +770,8 @@ export class App {
     this.storage.save(p);
     writeSharedMeta(browserKV(), p, p);
     const moved = this.r2d.userMovedView;
-    this.store.replaceProject(p);
+    // 사본으로 교체: 이후 자동 보정이 원본(공유본 지문 계산용)을 바꾸지 않게
+    this.store.replaceProject(cloneProject(p));
     this.store.setUI({ panel: 'none' });
     if (!quiet || !moved) this.r2d.fit();
     toast('최신 도면으로 업데이트했습니다');

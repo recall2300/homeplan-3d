@@ -36,6 +36,7 @@ import { m2ToPyeong } from '../core/geometry';
 import type { ValidationResult } from '../validation/placement';
 import { alertDialog, confirmDialog, impactDialog, toast } from './dialogs';
 import { applySolve, type SizeTarget, solveMeasurements } from '../core/measure-solver';
+import { userMeasuredValue } from '../core/measurements';
 import { clear, h, icon, put } from './dom';
 import {
   button,
@@ -675,22 +676,20 @@ export class Inspector {
       ),
       section(
         '내부 치수 (벽면~벽면)',
-        row(
-          '가로',
-          numInput(size.innerWidth, (v) => resize('x', v), { unit: 'mm', min: 100 }),
-          statusSelect(r.innerWidth.status, dimStatus('x')),
-        ),
-        row(
-          '세로',
-          numInput(size.innerDepth, (v) => resize('y', v), { unit: 'mm', min: 100 }),
-          statusSelect(r.innerDepth.status, dimStatus('y')),
-        ),
+        userMeasuredValue(r.id, 'w') !== null
+          ? lockedRow('가로', size.innerWidth)
+          : row('가로', numInput(size.innerWidth, (v) => resize('x', v), { unit: 'mm', min: 100 }), statusSelect(r.innerWidth.status, dimStatus('x'))),
+        userMeasuredValue(r.id, 'd') !== null
+          ? lockedRow('세로', size.innerDepth)
+          : row('세로', numInput(size.innerDepth, (v) => resize('y', v), { unit: 'mm', min: 100 }), statusSelect(r.innerDepth.status, dimStatus('y'))),
         h('p', { class: 'muted small' }, '치수를 입력하면 바로 도면에 반영됩니다. 다른 ‘실측 완료’ 치수는 그대로 지키고, 차이는 추정 구간이 흡수합니다.'),
         h('p', { class: 'muted small' }, `중심선 기준 ${f0(size.maxX - size.minX)} × ${f0(size.maxY - size.minY)} mm. 비정형 방은 외곽 사각형 기준이며, 세부 형태는 꼭짓점을 직접 편집하세요.`),
       ),
       section(
         '천장',
-        measuredRow('천장 높이', r.ceilingHeight, (v) => upd('천장 높이', (x) => (x.ceilingHeight.value = v)), (s) => upd('실측 상태', (x) => (x.ceilingHeight.status = s))),
+        userMeasuredValue(r.id, 'ceiling') !== null
+          ? lockedRow('천장 높이', r.ceilingHeight.value)
+          : measuredRow('천장 높이', r.ceilingHeight, (v) => upd('천장 높이', (x) => (x.ceilingHeight.value = v)), (s) => upd('실측 상태', (x) => (x.ceilingHeight.status = s))),
         checkbox(r.trayCeiling.enabled, (v) => upd('우물천장', (x) => (x.trayCeiling.enabled = v)), '우물천장 있음'),
         r.trayCeiling.enabled
           ? measuredRow('우물천장 높이', r.trayCeiling.height, (v) => upd('우물천장 높이', (x) => (x.trayCeiling.height.value = v)), (s) => upd('실측 상태', (x) => (x.trayCeiling.height.status = s)))
@@ -834,4 +833,17 @@ function moveFixturesWithStretch(before: Project, after: Project, moves: VertexM
       fx.y += d0.y;
     }
   }
+}
+
+/** 채팅으로 받은 기준 실측값: 앱에서 고치지 않도록 읽기 전용 표시 */
+function lockedRow(label: string, value: number): HTMLElement {
+  return row(
+    label,
+    h(
+      'span',
+      { class: 'locked-val', title: '작성자가 실제로 잰 기준값입니다. 바꾸려면 작성자에게 새 실측값을 알려 주세요.' },
+      `${Math.round(value).toLocaleString('ko-KR')} mm`,
+      h('span', { class: 'st-badge st-measured' }, '실측 기준값'),
+    ),
+  );
 }

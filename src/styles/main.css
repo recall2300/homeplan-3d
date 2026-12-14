@@ -1940,3 +1940,99 @@ details.fold[open] > summary::before {
   margin: 8px 0 4px;
   font-weight: 700;
 }
+
+/* 메모 등 여러 줄 값 */
+.info dd {
+  white-space: pre-line;
+}
+.locked-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sum-stats b.narrow {
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+/* 목록 시트 머리 (모바일에서만) */
+.side-head {
+  display: none;
+}
+@media (max-width: 768px) {
+  .side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 0 18px;
+  }
+  .side-head h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 750;
+  }
+}
+.fx-groups .side-h:first-child {
+  margin-top: 8px;
+}
+.fx-groups .side-h .muted {
+  font-weight: 500;
+}
+
+/* 오래된 브라우저(color-mix 미지원, 예: iOS 16.1 이하) 대비 색 */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .topbar,
+  .float-tools,
+  .zoom-ctl,
+  .toolbar-3d {
+    background: var(--bg-elev);
+  }
+  .side-summary {
+    background: var(--bg-panel);
+    border-color: var(--border);
+  }
+  .sum-stats > div {
+    background: var(--bg-panel);
+  }
+  .plan2d .room.selected {
+    fill: var(--accent-soft);
+  }
+  .plan2d .fixture-box {
+    stroke: var(--fg-muted);
+  }
+  .tool-hint {
+    background: var(--fg);
+  }
+  .toast {
+    background: #111827;
+  }
+  .notice {
+    background: #fdf3e7;
+    border-color: #f1d3ad;
+  }
+  .st-badge.st-measured,
+  .st-badge.st-estimated,
+  .st-badge.st-unmeasured {
+    background: var(--bg-sunken);
+  }
+  .btn.danger {
+    border-color: var(--danger);
+  }
+  .sum-update {
+    border-color: var(--accent);
+  }
+  .mode-btn.editing,
+  .btn.primary {
+    background: var(--accent);
+  }
+  input.invalid {
+    background: #fdecea;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    box-shadow: 0 0 0 3px rgba(53, 99, 233, 0.22);
+  }
+}
