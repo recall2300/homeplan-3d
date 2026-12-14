@@ -70,6 +70,7 @@ const ICONS: Record<string, string> = {
   menu: 'M4 6h16M4 12h16M4 18h16',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
+  refresh: 'M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5',
   walk: 'M13 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM9 21l2.5-6.5L14 17v4M7 12l2.5-3.5 3.5-.5 2.5 3 2.5 1M11.5 14.5 13 8',
   check: 'M20 6 9 17l-5-5',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',

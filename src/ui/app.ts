@@ -9,7 +9,7 @@ import { roomCentroid } from '../models/room';
 import { Renderer2D } from '../renderers/renderer2d';
 import type { CameraPreset, Quality3D, Renderer3D } from '../renderers/renderer3d';
 import { downloadBlob, exportProjectFile, pickProjectFile, safeFileName } from '../storage/file-io';
-import { browserKV, fetchSharedProject, writeSharedMeta } from '../storage/shared';
+import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from '../storage/shared';
 import { duplicateProject, type StorageAdapter } from '../storage/storage';
 import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
@@ -75,6 +75,7 @@ export class App {
       closePanels: () => {
         if (isNarrow()) this.store.setUI({ panel: 'none' });
       },
+      updateShared: () => this.updateFromShared(true),
     };
     this.inspector = new Inspector(ctx);
     this.sidebar = new Sidebar(ctx);
@@ -328,6 +329,10 @@ export class App {
     return h(
       'div',
       { class: 'panel-body' },
+      button(h('span', null, icon('refresh', 18), '최신 도면 받기'), () => this.updateFromShared(true), {
+        class: 'btn primary full update-btn',
+        title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
+      }),
       section(
         '화면',
         row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
@@ -344,7 +349,6 @@ export class App {
           button('3D 화면 PNG 저장', () => this.export3dPng(), { disabled: !this.webgl }),
           button('JSON 내보내기', () => exportProjectFile(this.store.project)),
           button('JSON 불러오기', () => this.importJson()),
-          button('공유본 불러오기', () => this.loadShared(), { title: '배포된 사이트의 shared/project.json (작성자가 올린 배치)' }),
           button('공유용 파일로 내보내기', () => this.exportShared(), { title: 'project.json 으로 저장 → public/shared/ 에 넣고 배포하면 다른 사람에게 보입니다' }),
         ),
         h(
@@ -699,14 +703,59 @@ export class App {
     }
   }
 
-  private async loadShared(): Promise<void> {
-    const p = await fetchSharedProject();
-    if (!p) {
-      await alertDialog('공유본 없음', '이 사이트에는 공유본(shared/project.json)이 없습니다.');
-      return;
+  /** 공유본으로 바꾼 뒤 실행 (main.ts: 시작 시 자동 보정) */
+  onSharedReplaced: (() => void) | null = null;
+  private sharedBusy = false;
+
+  /**
+   * 작성자가 올린 최신 도면(공유본) 받기.
+   * manual=true: 버튼으로 요청 → 결과를 항상 알려 줌.
+   * manual=false: 화면으로 돌아왔을 때 조용히 확인 → 새 도면이면 알림 + 받기 버튼.
+   */
+  async updateFromShared(manual: boolean): Promise<void> {
+    if (this.sharedBusy) return;
+    this.sharedBusy = true;
+    try {
+      const shared = await fetchSharedProject();
+      if (!shared) {
+        if (manual) toast('최신 도면을 받지 못했습니다. 인터넷 연결을 확인하세요', 4000);
+        return;
+      }
+      const local = this.store.project;
+      const kv = browserKV();
+      const meta = readSharedMeta(kv);
+      if (projectFingerprint(local) === projectFingerprint(shared)) {
+        if (manual) toast('이미 최신 도면입니다');
+        return;
+      }
+      const decision = decideShared(local, shared, meta);
+      if (!manual) {
+        // 이미 받았거나 거절한 공유본이면 조용히
+        if (meta && meta.id === shared.id && meta.sharedFp === projectFingerprint(shared)) return;
+        if (decision === 'use-shared') {
+          this.applyShared(shared, true);
+          return;
+        }
+        toast('작성자가 새 도면을 올렸습니다', 8000, { label: '받기', run: () => this.updateFromShared(true) });
+        return;
+      }
+      if (decision !== 'use-shared') {
+        const ok = await confirmDialog(
+          '최신 도면 받기',
+          `작성자가 올린 최신 도면으로 바꿉니다.\n이 기기에서 직접 고친 내용이 있으면 사라집니다. (필요하면 먼저 메뉴 → JSON 내보내기로 백업)`,
+          '최신 도면 받기',
+        );
+        if (!ok) return;
+      }
+      this.applyShared(shared, false);
+    } finally {
+      this.sharedBusy = false;
     }
-    if (!(await confirmDialog('공유본 불러오기', `작성자가 올린 "${p.info.name}"로 바꿉니다. 이 브라우저에서 같은 프로젝트를 수정한 내용은 사라집니다.`, '불러오기'))) return;
-    this.replaceWithShared(p);
+  }
+
+  private applyShared(p: Project, quiet: boolean): void {
+    this.replaceWithShared(p, quiet);
+    this.onSharedReplaced?.();
   }
 
   /** 공유본으로 교체 (확인은 호출하는 쪽에서) */
@@ -718,7 +767,7 @@ export class App {
     this.store.replaceProject(p);
     this.store.setUI({ panel: 'none' });
     if (!quiet || !moved) this.r2d.fit();
-    toast(quiet ? '작성자의 최신 도면으로 업데이트했습니다' : '최신 공유본으로 열었습니다');
+    toast('최신 도면으로 업데이트했습니다');
   }
 
   private exportShared(): void {

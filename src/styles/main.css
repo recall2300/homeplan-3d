@@ -1922,3 +1922,21 @@ details.fold[open] > summary::before {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 최신 도면 받기 */
+.sum-update {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 40px;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+.update-btn {
+  min-height: 46px;
+  margin: 8px 0 4px;
+  font-weight: 700;
+}

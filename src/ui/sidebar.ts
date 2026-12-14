@@ -11,13 +11,14 @@ import {
 } from '../core/project';
 import { roomAreaM2 } from '../models/room';
 import { confirmDialog, promptDialog } from './dialogs';
-import { clear, h, put } from './dom';
+import { clear, h, icon, put } from './dom';
 import { button, select } from './fields';
 import type { InspectorCtx } from './inspector';
 
 export interface SidebarCtx extends InspectorCtx {
   viewCenter(): Vec2;
   closePanels(): void;
+  updateShared(): void;
 }
 
 type Tab = 'rooms' | 'furniture' | 'fixtures' | 'issues';
@@ -91,6 +92,10 @@ export class Sidebar {
         h('div', null, h('b', null, (ch.value / 1000).toFixed(2)), h('span', null, `천장 m${ch.status === 'measured' ? '' : ' (추정)'}`)),
         h('div', null, h('b', null, String(activeScenario(p).furniture.length)), h('span', null, '가구')),
       ),
+      button(h('span', null, icon('refresh', 16), '최신 도면 받기'), () => this.ctx.updateShared(), {
+        class: 'btn sum-update',
+        title: '작성자가 올린 최신 도면(실측값 포함)으로 바꿉니다',
+      }),
     );
   }
 

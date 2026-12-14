@@ -2,7 +2,7 @@ import './styles/main.css';
 import { cloneProject, type Project } from './core/project';
 import { applyPhotoFixes } from './core/fixes';
 import { planReconcile } from './core/measure-solver';
-import { browserKV, decideShared, fetchSharedProject, readSharedMeta, writeSharedMeta } from './storage/shared';
+import { browserKV, decideShared, fetchSharedProject, projectFingerprint, readSharedMeta, writeSharedMeta } from './storage/shared';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, confirmDialog, toast } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
@@ -45,7 +45,15 @@ async function boot(): Promise<void> {
   const loaded = sharedHandled ? null : cloneProject(project);
   const app = new App(mount, adapter, persistent, project);
   (window as unknown as { homeplan: App }).homeplan = app;
+  app.onSharedReplaced = () => autoFixes(app);
   autoFixes(app);
+  // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 새 도면이 올라왔는지 확인 (최대 2분에 한 번)
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - lastCheck < 120_000) return;
+    lastCheck = Date.now();
+    app.updateFromShared(false);
+  });
   if (loadError) {
     alertDialog(
       '저장된 프로젝트를 불러오지 못했습니다',
@@ -57,6 +65,9 @@ async function boot(): Promise<void> {
   if (shared && decision === 'use-shared') {
     app.replaceWithShared(shared, true);
     autoFixes(app);
+  } else if (shared && decision === 'keep' && loaded && loaded.id !== shared.id && projectFingerprint(loaded) !== projectFingerprint(shared)) {
+    // 다른 프로젝트를 열고 있음: 최신 도면이 있다고만 알림
+    toast('작성자가 올린 최신 도면이 있습니다', 8000, { label: '받기', run: () => app.updateFromShared(true) });
   } else if (shared && decision === 'ask') {
     const ok = await confirmDialog(
       '새 공유본이 있습니다',
