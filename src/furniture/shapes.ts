@@ -114,6 +114,53 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       }
       return parts;
     }
+    case 'kallax-4x3': {
+      // 이케아 칼락스 4×3 칸(147×112) + 하부프레임(약 170), 맨 아래 줄에 드뢰나 수납함 4개
+      const base = Math.min(170, h * 0.15);
+      const t = 38; // 바깥 판
+      const ti = 15; // 안쪽 칸막이
+      const cols = 4;
+      const rows = 3;
+      const parts: FurniturePart[] = [
+        box(-W + 20, base - 40, -D + 20, W - 20, base, D - 20, 'main'), // 하부프레임 띠
+        ...legs(w, d, base - 40, 40, 30, 'main'),
+        box(-W, base, -D, W, base + t, D, 'main'), // 바닥판
+        box(-W, h - t, -D, W, h, D, 'main'), // 윗판
+        box(-W, base, -D, -W + t, h, D, 'main'), // 옆판
+        box(W - t, base, -D, W, h, D, 'main'),
+        box(-W, base, -D, W, h, -D + 6, 'main'), // 뒤쪽 (보기용 얇은 면)
+      ];
+      const cw = (w - t * 2) / cols;
+      const ch = (h - base - t * 2) / rows;
+      for (let i = 1; i < cols; i++) {
+        const x = -W + t + cw * i;
+        parts.push(box(x - ti / 2, base + t, -D, x + ti / 2, h - t, D, 'main'));
+      }
+      for (let j = 1; j < rows; j++) {
+        const y = base + t + ch * j;
+        parts.push(box(-W + t, y - ti / 2, -D, W - t, y + ti / 2, D, 'main'));
+      }
+      for (let i = 0; i < cols; i++) {
+        const x0 = -W + t + cw * i + ti / 2 + 6;
+        const x1 = -W + t + cw * (i + 1) - ti / 2 - 6;
+        parts.push(box(x0, base + t + 4, -D + 30, x1, base + t + ch - ti / 2 - 6, D - 8, 'light')); // 드뢰나
+      }
+      return parts;
+    }
+    case 'desk-utespelare': {
+      // 상판 + 양쪽 A자 다리(회색) + 가로대
+      const top = Math.min(25, h * 0.05);
+      const legT = 40;
+      const parts: FurniturePart[] = [box(-W, h - top, -D, W, h, D, 'main')];
+      for (const sx of [-1, 1]) {
+        const x0 = sx < 0 ? -W + 60 : W - 60 - legT;
+        parts.push(box(x0, 0, -D + 40, x0 + legT, h - top, -D + 40 + legT, 'metal'));
+        parts.push(box(x0, 0, D - 40 - legT, x0 + legT, h - top, D - 40, 'metal'));
+        parts.push(box(x0, h - top - 50, -D + 40, x0 + legT, h - top, D - 40, 'metal'));
+      }
+      parts.push(box(-W + 60, h - top - 90, -D + 60, W - 60, h - top - 60, -D + 90, 'metal'));
+      return parts;
+    }
     case 'mattress-king': {
       // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
       const top = Math.min(80, h * 0.3);
@@ -136,9 +183,10 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       return parts;
     }
     case 'chair':
+    case 'chair-livart-technic':
     case 'dining-chair': {
       const seatH = Math.min(460, h * 0.5);
-      if (presetKey === 'chair') {
+      if (presetKey === 'chair' || presetKey === 'chair-livart-technic') {
         // 사무용 의자: 바퀴 받침 + 기둥 + 좌판 + 등받이
         return [
           cyl(0, 0, 0, 60, Math.min(w, d) * 0.9, 'metal'),
