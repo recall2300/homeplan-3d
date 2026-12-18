@@ -91,6 +91,29 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     }
     case 'bed-frame':
       return [box(-W, 80, -D, W, h, D, 'main'), box(-W, 0, -D, W, Math.max(h + 500, 800), -D + 80, 'main'), ...legs(w, d, 80, 60, 30, 'dark')];
+    case 'sofa-landskrona': {
+      // 이케아 란스크로나 3인: 다리 150, 좌석 높이 440, 팔걸이 폭 120, 방석 2 + 버튼 등쿠션 2
+      const legH = Math.min(150, h * 0.2);
+      const arm = Math.min(120, w * 0.08);
+      const seatTop = Math.min(440, h * 0.57);
+      const back = Math.min(200, d * 0.25);
+      const armTop = Math.min(620, h * 0.8);
+      const inner = w - arm * 2;
+      const parts: FurniturePart[] = [
+        box(-W, legH, -D, W, seatTop - 110, D, 'main'), // 받침
+        box(-W, legH, -D, W, h - 120, -D + 90, 'main'), // 등판
+        box(-W, legH, -D, -W + arm, armTop, D, 'main'), // 팔걸이
+        box(W - arm, legH, -D, W, armTop, D, 'main'),
+        ...legs(w, d, legH, 45, 40, 'dark', true),
+      ];
+      for (let i = 0; i < 2; i++) {
+        const x0 = -W + arm + (inner / 2) * i + 6;
+        const x1 = -W + arm + (inner / 2) * (i + 1) - 6;
+        parts.push(box(x0, seatTop - 110, -D + back, x1, seatTop, D - 10, 'light')); // 방석
+        parts.push(box(x0, seatTop, -D + 90, x1, h, -D + back + 20, 'light')); // 등쿠션
+      }
+      return parts;
+    }
     case 'mattress-king': {
       // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
       const top = Math.min(80, h * 0.3);
