@@ -9,6 +9,10 @@ export interface FurniturePreset {
   z?: number;
   color: string;
   clearanceCheck?: boolean;
+  /** 다른 가구를 올리는 받침 높이 (헤드보드처럼 전체 높이와 다를 때) */
+  supportHeight?: number;
+  /** 이 프리셋 위에 올려 쓰는 가구면 받침 프리셋 키 목록 (충돌 예외) */
+  stacksOn?: string[];
   /** 실제로 가진(살) 가구: 가구 탭 '우리 가구' 목록에 표시 */
   mine?: boolean;
 }
@@ -21,13 +25,13 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'bed-queen', name: '퀸 침대', category: '침실', w: 1500, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-king', name: '킹 침대', category: '침실', w: 1600, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-frame', name: '침대 프레임 (퀸)', category: '침실', w: 1600, d: 2150, h: 250, color: '#a07c5a' },
-  { key: 'mattress-king', name: '매트리스 (킹, 지누스 얼티마 30cm)', category: '침실', w: 1650, d: 2000, h: 300, color: '#f1ece2', mine: true },
-  { key: 'tv-qnf95-75', name: 'TV 75인치 (삼성 Neo QLED QNF95, 스탠드형)', category: '거실', w: 1670, d: 301, h: 1017, z: 0, color: '#2b2b2b', mine: true },
+  { key: 'mattress-king', name: '매트리스 (킹, 지누스 얼티마 30cm)', category: '침실', w: 1650, d: 2000, h: 300, color: '#f1ece2', mine: true, stacksOn: ['bed-poem-king', 'bed-frame', 'bed-king'] },
+  { key: 'tv-qnf95-75', name: 'TV 75인치 (삼성 Neo QLED QNF95, 스탠드형)', category: '거실', w: 1670, d: 301, h: 1017, z: 0, color: '#2b2b2b', mine: true, stacksOn: ['tvstand-legato-candidate', 'tvstand-superhome-candidate', 'tv-stand'] },
   { key: 'chair-livart-technic', name: '사무용 의자 (리바트하움 뉴 테크닉, 블랙)', category: '서재', w: 690, d: 565, h: 1215, color: '#3a3d42', mine: true },
   { key: 'kallax-4x3', name: '선반 (이케아 칼락스 4×3 + 하부프레임, 드뢰나 수납함 4개)', category: '서재', w: 1470, d: 390, h: 1290, color: '#f4f4f2', mine: true },
   { key: 'desk-utespelare', name: '게이밍 책상 (이케아 우테스펠라레 160×80)', category: '서재', w: 1600, d: 800, h: 750, color: '#d9cdb8', mine: true },
   { key: 'robot-steam-ultra', name: '로봇청소기 (삼성 비스포크 AI 스팀, 스테이션 + 본체)', category: '가전', w: 444, d: 510, h: 520, color: '#e9e9e6', mine: true, clearanceCheck: false },
-  { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹, 내추럴오크, 하부서랍 2)', category: '침실', w: 1976, d: 2147, h: 912, color: '#c9a578', mine: true },
+  { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹, 내추럴오크, 하부서랍 2)', category: '침실', w: 1976, d: 2147, h: 912, color: '#c9a578', mine: true, supportHeight: 245 },
   { key: 'tvstand-legato-candidate', name: '[후보] 거실장 (일룸 레가토 2000폭 AV장, 다크우드+그레이매트, 권장하중 50kg)', category: '거실', w: 2000, d: 411, h: 400, color: '#4a3428', mine: true },
   { key: 'tvstand-superhome-candidate', name: '[후보] 거실장 (슈퍼홈 그란데W 2000, 월넛, 하중 미표기)', category: '거실', w: 1996, d: 420, h: 420, color: '#5d4030', mine: true },
   { key: 'sofa-landskrona', name: '3인 소파 (이케아 란스크로나, 다크베이지)', category: '거실', w: 2040, d: 890, h: 780, color: '#a8917d', mine: true },

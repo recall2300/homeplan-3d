@@ -10,7 +10,7 @@ import {
   rangesOverlap,
 } from '../core/geometry';
 import { activeFurniture, type Furniture, type Project } from '../core/project';
-import { fixtureCorners, fixtureIsObstacle, furnitureCorners, isIgnoredPair } from '../models/furniture';
+import { fixtureCorners, fixtureIsObstacle, furnitureCorners, isIgnoredPair, isStackPair } from '../models/furniture';
 import { doorSwingPolygon } from '../models/opening';
 import { roomAt, roomCeiling, roomPolygon } from '../models/room';
 import { wallCollisionPolygons } from '../models/wall';
@@ -139,7 +139,7 @@ export function validatePlacement(p: Project): ValidationResult {
     const ac = corners.get(a.id)!;
     for (let j = i + 1; j < furniture.length; j++) {
       const b = furniture[j];
-      if (isIgnoredPair(a, b)) continue;
+      if (isIgnoredPair(a, b) || isStackPair(a, b)) continue;
       const bc = corners.get(b.id)!;
       const zOverlap = rangesOverlap(a.z, a.z + a.h, b.z, b.z + b.h);
       if (zOverlap && convexOverlapDepth(ac, bc) > OVERLAP_TOL) {

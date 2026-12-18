@@ -56,6 +56,19 @@ describe('가구 배치 검증', () => {
     expect(validatePlacement(p).issues.some((i) => i.type === 'furniture-collision')).toBe(false);
   });
 
+  it('포엠 프레임 + 킹 매트리스, TV + 거실장 후보는 올려 쓰는 결합이라 충돌 아님', () => {
+    const p = simpleRoom();
+    const frame = addF(p, 'bed-poem-king', 1500, 1000);
+    const mat = addF(p, 'mattress-king', 1500, 1000);
+    expect(validatePlacement(p).issues.some((i) => i.type === 'furniture-collision')).toBe(false);
+    stackOn(frame, mat);
+    expect(mat.z).toBe(245); // 헤드보드 상단(912)이 아니라 받침 높이
+    const p2 = simpleRoom();
+    addF(p2, 'tvstand-legato-candidate', 1500, 300);
+    addF(p2, 'tv-qnf95-75', 1500, 300);
+    expect(validatePlacement(p2).issues.some((i) => i.type === 'furniture-collision')).toBe(false);
+  });
+
   it('천장 높이 초과', () => {
     const p = simpleRoom();
     const f = addF(p, 'wardrobe', 1500, 1000);
