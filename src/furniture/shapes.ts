@@ -144,6 +144,7 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         const x0 = -W + t + cw * i + ti / 2 + 6;
         const x1 = -W + t + cw * (i + 1) - ti / 2 - 6;
         parts.push(box(x0, base + t + 4, -D + 30, x1, base + t + ch - ti / 2 - 6, D - 8, 'light')); // 드뢰나
+        parts.push(box((x0 + x1) / 2 - 55, base + t + ch - ti / 2 - 70, D - 8, (x0 + x1) / 2 + 55, base + t + ch - ti / 2 - 38, D - 4, 'dark')); // 손잡이 홈
       }
       return parts;
     }
@@ -159,6 +160,7 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         parts.push(box(x0, h - top - 50, -D + 40, x0 + legT, h - top, D - 40, 'metal'));
       }
       parts.push(box(-W + 60, h - top - 90, -D + 60, W - 60, h - top - 60, -D + 90, 'metal'));
+      parts.push(box(-W + 120, h - top - 150, -D + 35, W - 120, h - top - 95, -D + 150, 'dark')); // 케이블 트레이(그물망)
       return parts;
     }
     case 'robot-steam-ultra': {
@@ -169,41 +171,58 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         box(-W, 0, -D, W, h, -D + tower, 'white'), // 스테이션 몸체
         box(-W + 20, h - 40, -D + 20, W - 20, h - 10, -D + tower - 20, 'dark'), // 윗면 덮개 띠
         box(-W, 0, -D + tower, W, 20, D, 'white'), // 경사판
+        box(-W + 45, h * 0.35, -D + tower - 4, W - 45, h * 0.8, -D + tower, 'screen'), // 물통 창
         cyl(0, D - robot / 2, 20, Math.min(120, h), robot, 'dark'), // 로봇 본체
+        cyl(0, D - robot / 2 - robot * 0.22, Math.min(120, h), Math.min(150, h), 90, 'metal'), // 라이다
       ];
     }
     case 'bed-poem-king': {
-      // 한샘 포엠 호텔침대: 평상형 받침(높이 245, 옆판 230) + 헤드보드(912) + 한쪽 옆면 하부서랍 2개 + 헤드보드 콘센트
+      // 한샘 포엠 패널형: 침대 본체 폭 1650 + 옆 멀티 패널 약 326 (선반·콘센트·조명), 받침 높이 245, 헤드보드 912
       const headT = Math.min(60, d * 0.05);
       const base = Math.min(245, h * 0.3);
       const leg = 15;
       const top = 25;
       const z0 = -D + headT;
+      const panelW = Math.max(0, w - 1650);
+      const bedR = W - panelW; // 침대 본체 오른쪽 끝
       const parts: FurniturePart[] = [
-        box(-W, 0, -D, W, h, z0, 'main'), // 헤드보드
-        box(-W, base - top, z0, W, base, D, 'main'), // 상판
-        box(-W, leg, D - 25, W, base - top, D, 'main'), // 발쪽 판
-        box(-W, leg, z0, -W + 25, base - top, D, 'main'), // 서랍 없는 옆판
-        box(-W + 25, leg, z0, W - 25, leg + 18, D - 25, 'dark'), // 바닥 받침
-        ...legs(w, d - headT, leg, 30, 20, 'dark').map((q) => ({ ...q, z: q.z + headT / 2 })),
-        box(-W + 120, base + 130, z0, -W + 200, base + 210, z0 + 6, 'screen'), // 콘센트
+        box(-W, 0, -D, bedR, h, z0, 'main'), // 헤드보드
+        box(-W, base - top, z0, bedR, base, D, 'main'), // 상판(깔판)
+        box(-W, leg, D - 25, bedR, base - top, D, 'main'), // 발쪽 판
+        box(-W, leg, z0, -W + 25, base - top, D, 'main'), // 옆판
+        box(-W + 25, leg, z0, bedR - 25, leg + 18, D - 25, 'dark'), // 바닥 받침
+        box(-W + 60, h - 90, z0, bedR - 60, h - 78, z0 + 5, 'light'), // 헤드 조명 바
       ];
-      // 서랍 2개 (오른쪽 옆면, 앞판 높이 195)
+      // 하부 서랍 2개 (침대 본체 오른쪽 옆면, 앞판 높이 195)
       const len = (d - headT - 25 - 30) / 2;
       for (let i = 0; i < 2; i++) {
         const za = z0 + 10 + len * i + 5;
-        parts.push(box(W - 25, leg + 15, za, W, leg + 15 + 195, za + len - 10, 'light'));
+        parts.push(box(bedR - 25, leg + 15, za, bedR, leg + 15 + 195, za + len - 10, 'light'));
+      }
+      if (panelW > 40) {
+        // 멀티 패널: 헤드보드와 같은 높이, 선반 2단 + 콘센트
+        parts.push(box(bedR, 0, -D, W, h, z0, 'main'));
+        parts.push(box(bedR + 25, h * 0.55, z0, W - 25, h * 0.55 + 22, z0 + 180, 'light')); // 선반
+        parts.push(box(bedR + 25, h * 0.32, z0, W - 25, h * 0.32 + 22, z0 + 180, 'light'));
+        parts.push(box(bedR + panelW / 2 - 55, base + 120, z0, bedR + panelW / 2 + 55, base + 190, z0 + 8, 'screen')); // 콘센트·USB
+        parts.push(box(bedR + 30, h - 90, z0, W - 30, h - 78, z0 + 5, 'light')); // 패널 조명
       }
       return parts;
     }
     case 'mattress-king': {
       // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
       const top = Math.min(80, h * 0.3);
-      return [
+      const parts: FurniturePart[] = [
         box(-W, 0, -D, W, h - top - 20, D, 'fabric'),
-        box(-W, h - top - 20, -D, W, h - top, D, 'dark'),
-        box(-W + 15, h - top, -D + 15, W - 15, h, D - 15, 'light'),
+        box(-W, h - top - 20, -D, W, h - top, D, 'dark'), // 회색 띠
+        box(-W + 15, h - top, -D + 15, W - 15, h, D - 15, 'light'), // 유로탑 패드
+        box(W - 260, h - top - 110, D, W - 190, h - top - 40, D + 4, 'dark'), // 브랜드 라벨
       ];
+      for (let i = 1; i < 8; i++) {
+        const x = -W + (w / 8) * i;
+        parts.push(box(x - 3, 15, D, x + 3, h - top - 35, D + 3, 'light')); // 옆면 퀼팅선
+      }
+      return parts;
     }
     case 'mattress':
       return [box(-W, 0, -D, W, h, D, 'fabric'), box(-W + 30, h - 30, -D + 30, W - 30, h, D - 30, 'light')];
@@ -221,7 +240,30 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     case 'chair-livart-technic':
     case 'dining-chair': {
       const seatH = Math.min(460, h * 0.5);
-      if (presetKey === 'chair' || presetKey === 'chair-livart-technic') {
+      if (presetKey === 'chair-livart-technic') {
+        // 리바트 뉴 테크닉 싱글헤드형: 메쉬 등받이 + 헤드레스트 + 조절 팔걸이 + 5발 캐스터
+        const parts: FurniturePart[] = [
+          cyl(0, 0, 25, 70, Math.min(w, d) * 0.92, 'metal'),
+          cyl(0, 0, 70, seatH - 70, 55, 'metal'),
+          box(-W + 55, seatH - 70, -D + 70, W - 55, seatH, D - 30, 'main'), // 좌판
+          box(-W + 85, seatH + 90, -D + 25, W - 85, h - 190, -D + 55, 'screen'), // 메쉬 등받이
+          box(-W + 70, seatH + 70, -D + 15, -W + 95, h - 170, -D + 45, 'dark'), // 등받이 프레임
+          box(W - 95, seatH + 70, -D + 15, W - 70, h - 170, -D + 45, 'dark'),
+          box(-150, h - 170, -D + 20, 150, h, -D + 70, 'main'), // 헤드레스트
+          box(-W + 80, seatH + 40, -D + 60, W - 80, seatH + 110, -D + 85, 'dark'), // 요추 지지대
+        ];
+        for (const sx of [-1, 1]) {
+          const x0 = sx < 0 ? -W + 10 : W - 70;
+          parts.push(box(x0, seatH, -D + 130, x0 + 60, seatH + 190, -D + 190, 'dark')); // 팔걸이 기둥
+          parts.push(box(x0 - 5, seatH + 190, -D + 110, x0 + 65, seatH + 225, D - 90, 'main')); // 팔걸이 패드
+        }
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          parts.push(cyl(Math.cos(a) * w * 0.42, Math.sin(a) * d * 0.42, 0, 45, 55, 'dark')); // 캐스터
+        }
+        return parts;
+      }
+      if (presetKey === 'chair') {
         // 사무용 의자: 바퀴 받침 + 기둥 + 좌판 + 등받이
         return [
           cyl(0, 0, 0, 60, Math.min(w, d) * 0.9, 'metal'),
@@ -238,8 +280,36 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       ];
     }
     case 'tv':
-    case 'tv-qnf95-75':
       return [box(-W, 0, -D, W, h, D - 3, 'dark'), box(-W + 15, 15, D - 4, W - 15, h - 15, D, 'screen')];
+    case 'tv-qnf95-75': {
+      // 삼성 QNF95 스탠드형: 패널 두께 약 28, 중앙 목 + 깊이 301 스탠드 발
+      const panelT = 28;
+      const footW = Math.min(420, w * 0.3);
+      return [
+        box(-footW / 2, 0, -D, footW / 2, 25, D, 'metal'), // 스탠드 발
+        box(-90, 25, -D + 40, 90, 110, -D + 40 + panelT + 30, 'dark'), // 목
+        box(-W, 60, -D + 40, W, h, -D + 40 + panelT, 'dark'), // 패널
+        box(-W + 12, 72, -D + 40 + panelT, W - 12, h - 12, -D + 40 + panelT + 3, 'screen'), // 화면
+      ];
+    }
+    case 'tvstand-legato-candidate':
+    case 'tvstand-superhome-candidate': {
+      // 낮은 거실장: 다리 + 몸통 + 상판 + 도어 4짝 (레가토는 가운데 유리/그레이매트)
+      const legH = 60;
+      const parts: FurniturePart[] = [
+        box(-W, legH, -D, W, h - 25, D, 'main'),
+        box(-W, h - 25, -D, W, h, D + 5, 'dark'), // 상판
+        ...legs(w, d, legH, 35, 50, 'dark'),
+      ];
+      const doors = 4;
+      const dw = (w - 40) / doors;
+      for (let i = 0; i < doors; i++) {
+        const x0 = -W + 20 + dw * i + 5;
+        const tone: PartTone = presetKey === 'tvstand-legato-candidate' && (i === 1 || i === 2) ? 'screen' : 'light';
+        parts.push(box(x0, legH + 20, D, x0 + dw - 10, h - 45, D + 6, tone));
+      }
+      return parts;
+    }
     case 'tv-stand':
     case 'drawer': {
       const legH = 80;
