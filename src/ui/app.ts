@@ -1,7 +1,7 @@
 /** 앱 셸: 레이아웃, 상단 바, 모바일 하단 바, 설정/프로젝트 메뉴, 자동 저장, 단축키 */
 import { type Issue, structureIssues } from '../core/constraints';
 import { type Vec2 } from '../core/geometry';
-import { activeFurniture, cloneProject, type Project, type ThemeSetting } from '../core/project';
+import { activeFurniture, cloneProject, type Project } from '../core/project';
 import { type ChangeKind, Store } from '../core/store';
 import { applyPhotoFixes } from '../core/fixes';
 import { applyUserMeasurements } from '../core/measurements';
@@ -29,7 +29,7 @@ import { assertProject } from '../storage/validate';
 import { validatePlacement, type ValidationResult } from '../validation/placement';
 import { alertDialog, confirmDialog, toast } from './dialogs';
 import { clear, debounce, h, icon, isNarrow, put } from './dom';
-import { button, checkbox, fold, numInput, row, section, select, textInput } from './fields';
+import { button, checkbox, fold, numInput, row, section, textInput } from './fields';
 import { Inspector } from './inspector';
 import { Sidebar } from './sidebar';
 
@@ -105,8 +105,6 @@ export class App {
     this.inspector = new Inspector(ctx);
     this.sidebar = new Sidebar(ctx);
     this.build();
-    this.applyTheme();
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme());
     this.store.on((k) => this.onChange(k));
     this.bindKeys();
     window.addEventListener('beforeunload', () => this.autosave.flush());
@@ -356,7 +354,6 @@ export class App {
       { class: 'panel-body' },
       section(
         '화면',
-        row('테마', select<ThemeSetting>(s.theme, { system: '시스템 설정', light: '밝게', dark: '어둡게' }, (v) => set('테마', (pp) => (pp.settings.theme = v)))),
         checkbox(s.showDimensions, (v) => set('치수 표시', (pp) => (pp.settings.showDimensions = v)), '치수·면적 표시'),
         checkbox(s.showAllWallDims, (v) => set('모든 벽 치수', (pp) => (pp.settings.showAllWallDims = v)), '모든 벽 길이 항상 표시 (끄면 선택한 방·벽만)'),
         checkbox(s.showGrid, (v) => set('격자 표시', (pp) => (pp.settings.showGrid = v)), '격자 표시'),
@@ -417,7 +414,6 @@ export class App {
       if (kind === 'replace') this.storage.setLastOpenedId(this.store.project.id);
       this.saveState = 'saving';
       this.autosave();
-      this.applyTheme();
       if (this.cloud && !this.store.inTransaction) {
         this.cloud.notifyLocalChange();
         this.cloud.flushPending();
@@ -559,16 +555,6 @@ export class App {
   structureIssues(): Issue[] {
     if (!this.structureCache) this.structureCache = structureIssues(this.store.project);
     return this.structureCache;
-  }
-
-  private applyTheme(): void {
-    const t = this.store.project.settings.theme;
-    const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-    const want = dark ? 'dark' : 'light';
-    if (document.documentElement.dataset.theme !== want) {
-      document.documentElement.dataset.theme = want;
-      this.r3d?.applyTheme();
-    }
   }
 
   // ───────────── 보기 / 도구 ─────────────

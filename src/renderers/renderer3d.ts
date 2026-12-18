@@ -251,9 +251,8 @@ export class Renderer3D {
   }
 
   applyTheme(): void {
-    const dark = document.documentElement.dataset.theme === 'dark';
     // 걷는 중에는 창밖이 하늘색으로 보이도록
-    this.scene.background = new THREE.Color(this.walk ? 0xcfe0ee : dark ? 0x1d2024 : this.quality !== 'simple' ? 0xe4ebf1 : 0xeef0f2);
+    this.scene.background = new THREE.Color(this.walk ? 0xcfe0ee : this.quality !== 'simple' ? 0xe4ebf1 : 0xeef0f2);
     this.requestRender();
   }
 
