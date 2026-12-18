@@ -161,6 +161,17 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       parts.push(box(-W + 60, h - top - 90, -D + 60, W - 60, h - top - 60, -D + 90, 'metal'));
       return parts;
     }
+    case 'robot-steam-ultra': {
+      // 청정스테이션(뒤쪽 탑) + 앞쪽 경사판 위에 도킹한 본체(지름 약 360, 높이 100)
+      const tower = Math.min(250, d * 0.5);
+      const robot = Math.min(359, w - 20, d - tower);
+      return [
+        box(-W, 0, -D, W, h, -D + tower, 'white'), // 스테이션 몸체
+        box(-W + 20, h - 40, -D + 20, W - 20, h - 10, -D + tower - 20, 'dark'), // 윗면 덮개 띠
+        box(-W, 0, -D + tower, W, 20, D, 'white'), // 경사판
+        cyl(0, D - robot / 2, 20, Math.min(120, h), robot, 'dark'), // 로봇 본체
+      ];
+    }
     case 'mattress-king': {
       // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
       const top = Math.min(80, h * 0.3);
