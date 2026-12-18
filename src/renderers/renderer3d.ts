@@ -3,7 +3,10 @@
  * - 원본 데이터(mm)를 미터 단위 장면으로 변환: 평면 (x, y) → 3D (x, z), 높이 → y
  * - 연속 렌더링 없음: 데이터/카메라 변경 시에만 1프레임 렌더 (걷기 이동 중에만 짧게 애니메이션)
  * - Geometry/Material/Texture 재사용, dispose 로 정리
- * - 품질: 'realistic'(질감·환경광·그림자[데스크톱]) / 'simple'(단색 Lambert)
+ * - 품질: 'high'(고화질: GLB·Physical 재질·부드러운 그림자·GTAO[데스크톱]) / 'realistic'(기본: 파라메트릭 가구·PBR·그림자[데스크톱])
+ *         / 'simple'(저사양: 기본 상자 가구·단색 Lambert)
+ * - 가구 모델: furniture/models.ts 가 품질별로 basic / procedural / glb 선택. 선택(클릭)은 보이는 메시가 아니라
+ *   기본 부품 상자를 합친 보이지 않는 대리 메시(pickRoot, 렌더링 안 함)로 → 복잡한 모델도 선택 비용·정확도 일정
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -13,6 +16,12 @@ import { type Vec2, bbox, pointInPolygon, snapTo } from '../core/geometry';
 import { activeFurniture, type Fixture, type RoomType } from '../core/project';
 import type { Store } from '../core/store';
 import { furnitureParts, isFrontDisc, type PartTone } from '../furniture/shapes';
+import { MODEL_SPECS, type Quality3D, chooseModel } from '../furniture/models';
+import { MaterialLibrary } from './materials3d';
+import { type ProceduralModel, type Slot, buildProcedural } from './procedural3d';
+import { GlbCache } from './glb3d';
+import { contactShadowMask } from './texgen';
+import type { Furniture } from '../core/project';
 import { doorSwing, openingGeom } from '../models/opening';
 import { roomCentroid, roomPolygon, roomWallIds } from '../models/room';
 import { BODY_RADIUS, EYE_HEIGHT, type WalkWorld, buildWalkWorld, canStand, standPointInRoom, walkStep } from '../models/walk';
@@ -24,7 +33,17 @@ import { wallSnapOffset } from '../editors/snap';
 const MM = 0.001;
 
 export type CameraPreset = 'aerial' | 'top' | 'front' | 'side';
-export type Quality3D = 'realistic' | 'simple';
+export type { Quality3D } from '../furniture/models';
+
+/** 가구 모델 캐시 크기 (치수 조합 수). 넘으면 이번 장면에 안 쓰인 것부터 정리 */
+const MODEL_CACHE_MAX = 48;
+
+type PostFx = {
+  composer: import('three/examples/jsm/postprocessing/EffectComposer.js').EffectComposer;
+  render: import('three/examples/jsm/postprocessing/RenderPass.js').RenderPass;
+  gtao: import('three/examples/jsm/postprocessing/GTAOPass.js').GTAOPass;
+  perspective: boolean;
+};
 
 /** 사실적 보기의 바닥 재질 */
 const FLOOR_REAL: Record<RoomType, { kind: 'wood' | 'tile'; color: number }> = {
@@ -88,6 +107,20 @@ export class Renderer3D {
   private boxEdges = new THREE.EdgesGeometry(this.box);
   private mats = new Map<string, THREE.Material>();
   private ownedGeoms: THREE.BufferGeometry[] = [];
+  // 가구 모델
+  private lib: MaterialLibrary;
+  private procCache = new Map<string, ProceduralModel>();
+  private proxyCache = new Map<string, THREE.BufferGeometry>();
+  private usedModels = new Set<string>();
+  private glb: GlbCache;
+  /** 선택 전용 대리 메시 (장면에 넣지 않음 → 렌더링·그림자 비용 없음) */
+  private pickRoot = new THREE.Group();
+  private pickMat = new THREE.MeshBasicMaterial({ visible: false });
+  private contactTex: THREE.DataTexture | null = null;
+  private plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  private post: PostFx | null = null;
+  private postLoading = false;
+  private lastBuildMs = 0;
 
   private pickables: THREE.Object3D[] = [];
   private labels: { el: HTMLDivElement; pos: THREE.Vector3 }[] = [];
@@ -119,7 +152,7 @@ export class Renderer3D {
     this.renderer = new THREE.WebGLRenderer({ antialias: !isMobile(), powerPreference: isMobile() ? 'low-power' : 'default' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile() ? 1.5 : 2));
     // 그림자: 데스크톱 + 사실적 보기에서만. 장면이 바뀔 때만 그림자 지도를 다시 계산
-    this.renderer.shadowMap.enabled = this.canShadow;
+    this.renderer.shadowMap.enabled = true; // 실제 그림자는 sun.castShadow 로 켬 (고화질은 모바일도)
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.domElement.className = 'plan3d';
@@ -148,6 +181,8 @@ export class Renderer3D {
     this.sun.shadow.normalBias = 0.045;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.scene.add(this.root);
+    this.lib = new MaterialLibrary(this.renderer.capabilities.getMaxAnisotropy());
+    this.glb = new GlbCache(() => this.rebuild());
 
     const el = this.renderer.domElement;
     const on = (target: EventTarget, type: string, fn: (e: never) => void, opts?: AddEventListenerOptions) => {
@@ -197,6 +232,15 @@ export class Renderer3D {
     this.cyl.dispose();
     this.boxEdges.dispose();
     this.mats.forEach((m) => m.dispose());
+    this.lib.dispose();
+    this.glb.dispose();
+    this.procCache.forEach((m) => m.parts.forEach((p) => p.geometry.dispose()));
+    this.proxyCache.forEach((g) => g.dispose());
+    this.pickMat.dispose();
+    this.plane.dispose();
+    this.contactTex?.dispose();
+    this.post?.composer.dispose();
+    this.post?.gtao.dispose();
     this.wood?.texture.dispose();
     this.tile?.texture.dispose();
     this.envTex?.dispose();
@@ -209,7 +253,7 @@ export class Renderer3D {
   applyTheme(): void {
     const dark = document.documentElement.dataset.theme === 'dark';
     // 걷는 중에는 창밖이 하늘색으로 보이도록
-    this.scene.background = new THREE.Color(this.walk ? 0xcfe0ee : dark ? 0x1d2024 : this.quality === 'realistic' ? 0xe4ebf1 : 0xeef0f2);
+    this.scene.background = new THREE.Color(this.walk ? 0xcfe0ee : dark ? 0x1d2024 : this.quality !== 'simple' ? 0xe4ebf1 : 0xeef0f2);
     this.requestRender();
   }
 
@@ -223,13 +267,15 @@ export class Renderer3D {
     this.quality = q;
     this.mats.forEach((m) => m.dispose());
     this.mats.clear();
+    this.lib.clearMaterials();
     this.applyQuality();
     this.applyTheme();
     this.rebuild();
   }
 
   private applyQuality(): void {
-    const real = this.quality === 'realistic';
+    const real = this.quality !== 'simple';
+    const high = this.quality === 'high';
     if (real) {
       if (!this.envTex) {
         const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -259,11 +305,68 @@ export class Renderer3D {
       this.sun.intensity = 1.4;
       this.renderer.toneMapping = THREE.NoToneMapping;
     }
-    this.sun.castShadow = real && this.canShadow;
+    this.sun.castShadow = this.shadows;
+    // 그림자: 기본 = 2048, 약간 부드럽게 / 고화질 = 데스크톱 4096 (모바일 2048), 넓게 부드럽게 (PCF + 반경)
+    const size = high && this.canShadow ? 4096 : 2048;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.sun.shadow.radius = high ? 4 : 2;
+    this.renderer.shadowMap.needsUpdate = true;
+    // 고화질 + 데스크톱: 부품 사이 주변광 차폐(GTAO) 후처리 (필요할 때만 불러옴)
+    if (high && this.canShadow) this.ensurePost();
   }
 
   private get shadows(): boolean {
-    return this.quality === 'realistic' && this.canShadow;
+    return this.quality === 'high' || (this.quality === 'realistic' && this.canShadow);
+  }
+
+  private get usePost(): boolean {
+    return this.quality === 'high' && this.canShadow && !!this.post;
+  }
+
+  private ensurePost(): void {
+    if (this.post || this.postLoading) return;
+    this.postLoading = true;
+    Promise.all([
+      import('three/examples/jsm/postprocessing/EffectComposer.js'),
+      import('three/examples/jsm/postprocessing/RenderPass.js'),
+      import('three/examples/jsm/postprocessing/GTAOPass.js'),
+      import('three/examples/jsm/postprocessing/OutputPass.js'),
+    ])
+      .then(([{ EffectComposer }, { RenderPass }, { GTAOPass }, { OutputPass }]) => {
+        if (!this.renderer.getContext()) return;
+        const composer = new EffectComposer(this.renderer);
+        const render = new RenderPass(this.scene, this.camera);
+        const gtao = new GTAOPass(this.scene, this.camera, this.width, this.height);
+        // thickness 12cm: 가구 부품 사이·바닥 접촉 정도의 가까운 차폐만 (멀리 떨어진 문·벽 사이에 번짐이 생기지 않게)
+        gtao.updateGtaoMaterial({ radius: 0.2, distanceExponent: 1.5, thickness: 0.12, distanceFallOff: 1, scale: 1, samples: 16 });
+        gtao.blendIntensity = 0.8;
+        // 반투명(유리·흐린 벽·천장)은 차폐 계산에서 제외 — 뒤의 바닥이 어두워지지 않게
+        const g = gtao as unknown as { _overrideVisibility: () => void; _visibilityCache: THREE.Object3D[] };
+        const orig = g._overrideVisibility.bind(gtao);
+        g._overrideVisibility = () => {
+          orig();
+          this.scene.traverse((o) => {
+            const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
+            if (o.visible && mat && !Array.isArray(mat) && mat.transparent) {
+              o.visible = false;
+              g._visibilityCache.push(o);
+            }
+          });
+        };
+        composer.addPass(render);
+        composer.addPass(gtao);
+        composer.addPass(new OutputPass());
+        composer.setPixelRatio(this.renderer.getPixelRatio());
+        composer.setSize(this.width, this.height);
+        this.post = { composer, render, gtao, perspective: true };
+        this.requestRender();
+      })
+      .catch((e) => console.warn('고화질 후처리(GTAO)를 불러오지 못했습니다', e))
+      .finally(() => (this.postLoading = false));
   }
 
   private resize(): void {
@@ -277,6 +380,7 @@ export class Renderer3D {
     this.persp.aspect = r.width / r.height;
     this.persp.updateProjectionMatrix();
     this.updateOrtho();
+    this.post?.composer.setSize(r.width, r.height);
     this.requestRender();
   }
 
@@ -299,9 +403,53 @@ export class Renderer3D {
   }
 
   private renderNow(): void {
-    this.renderer.render(this.scene, this.camera);
+    if (this.usePost && this.post) {
+      const p = this.post;
+      p.render.camera = this.camera;
+      p.gtao.camera = this.camera;
+      const persp = (this.camera as THREE.PerspectiveCamera).isPerspectiveCamera === true;
+      if (persp !== p.perspective) {
+        // 원근/직교 전환: GTAO 셰이더 정의 갱신
+        p.perspective = persp;
+        const mats = p.gtao as unknown as { gtaoMaterial: THREE.ShaderMaterial; pdMaterial: THREE.ShaderMaterial };
+        for (const m of [mats.gtaoMaterial, mats.pdMaterial]) {
+          m.defines.PERSPECTIVE_CAMERA = persp ? 1 : 0;
+          m.needsUpdate = true;
+        }
+      }
+      p.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.updateLabels();
   }
+
+  /** 성능 확인용: 장면 1회 렌더의 그리기 호출·삼각형 수, 메모리, 가구 모델 방식별 개수 */
+  stats(): Record<string, unknown> {
+    const info = this.renderer.info;
+    info.autoReset = false;
+    info.reset();
+    this.renderer.render(this.scene, this.camera);
+    const out = {
+      quality: this.quality,
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+      buildMs: this.lastBuildMs,
+      furnitureModels: this.modelCounts,
+      materials: this.lib.counts,
+      modelCache: this.procCache.size,
+      glb: this.glb.stats(),
+      gtao: this.usePost,
+    };
+    info.autoReset = true;
+    this.requestRender();
+    return out;
+  }
+
+  private modelCounts: Record<string, number> = {};
 
   // ───────────── 재료 ─────────────
   private mat(key: string, make: () => THREE.Material): THREE.Material {
@@ -317,7 +465,7 @@ export class Renderer3D {
   private surface(color: number | string, opacity = 1, rough = 0.85, metal = 0, map: 'wood' | 'tile' | null = null): THREE.Material {
     const key = `s:${color}:${opacity}:${rough}:${metal}:${map}`;
     return this.mat(key, () => {
-      const real = this.quality === 'realistic';
+      const real = this.quality !== 'simple';
       const m = real
         ? new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: rough, metalness: metal, side: THREE.DoubleSide })
         : new THREE.MeshLambertMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide });
@@ -337,6 +485,7 @@ export class Renderer3D {
 
   private clearRoot(): void {
     this.root.clear();
+    this.pickRoot.clear();
     this.ownedGeoms.forEach((g) => g.dispose());
     this.ownedGeoms = [];
     this.pickables = [];
@@ -421,13 +570,16 @@ export class Renderer3D {
     const p = this.store.project;
     const st = p.settings;
     const sel = this.store.selection;
-    const real = this.quality === 'realistic';
+    const real = this.quality !== 'simple';
     const walking = !!this.walk;
     const focusId = walking ? null : this.store.ui.focusRoomId;
     const focusRoom = focusId ? p.rooms.find((r) => r.id === focusId) ?? null : null;
     const focusWalls = focusRoom ? roomWallIds(p, focusRoom) : null;
     const focusPoly = focusRoom ? roomPolygon(p, focusRoom) : null;
+    const t0 = performance.now();
     this.clearRoot();
+    this.usedModels.clear();
+    this.modelCounts = {};
     const vmap = new Map(p.vertices.map((v) => [v.id, v]));
 
     const pts = p.vertices.length ? p.vertices : [{ x: 0, y: 0 }];
@@ -581,25 +733,9 @@ export class Renderer3D {
         const group = new THREE.Group();
         group.position.set(f.x * MM, f.z * MM, f.y * MM);
         group.rotation.y = -(f.rotation * Math.PI) / 180;
-        const ud = { kind: 'furniture', id: f.id };
         const base = new THREE.Color(bad ? 0xe06666 : f.color);
-        for (const part of furnitureParts(f.presetKey, f.w, f.d, f.h)) {
-          const m = this.toneMaterial(part.tone, base, dim ? 0.15 : 1);
-          const mesh = new THREE.Mesh(part.shape === 'cyl' ? this.cyl : this.box, m);
-          mesh.scale.set(part.sx * MM, part.sy * MM, part.sz * MM);
-          mesh.position.set(part.x * MM, part.y * MM, part.z * MM);
-          if (isFrontDisc(part)) {
-            mesh.rotation.x = Math.PI / 2;
-            mesh.scale.set(part.sx * MM, part.sz * MM, part.sx * MM);
-          }
-          if (this.shadows && !dim) {
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          }
-          mesh.userData = ud;
-          group.add(mesh);
-          this.pickables.push(mesh);
-        }
+        const kind = this.buildFurnitureModel(f, group, base, dim);
+        this.modelCounts[kind] = (this.modelCounts[kind] ?? 0) + 1;
         // 외곽선: 간단 보기는 항상, 사실적 보기는 선택/문제 있을 때만
         if (!real || selected || bad) {
           const edges = new THREE.LineSegments(
@@ -617,8 +753,162 @@ export class Renderer3D {
       }
     }
     if (this.shadows) this.renderer.shadowMap.needsUpdate = true;
+    this.pickRoot.updateMatrixWorld(true);
+    this.evictModels();
+    this.lastBuildMs = Math.round((performance.now() - t0) * 10) / 10;
     if (this.walk) this.updateWalkCamera();
     this.requestRender();
+  }
+
+  /**
+   * 가구 1개의 3D 모델 (품질·등록 상태에 따라 basic / procedural / glb).
+   * 치수·위치·회전은 Furniture 데이터 그대로 — group 이 바닥 중심(f.x, f.z, f.y)에 놓이고 모델은 그 안의 w×d×h 상자를 채운다.
+   */
+  private buildFurnitureModel(f: Furniture, group: THREE.Group, base: THREE.Color, dim: boolean): 'basic' | 'procedural' | 'glb' {
+    const spec = MODEL_SPECS[f.presetKey];
+    const size = { w: f.w, d: f.d, h: f.h };
+    const glbState = spec?.glb && this.quality === 'high' ? this.glb.state(spec.glb, size) : undefined;
+    const kind = chooseModel(f.presetKey, this.quality, glbState);
+    const ud = { kind: 'furniture', id: f.id };
+    const opacity = dim ? 0.15 : 1;
+    const cast = this.shadows && !dim;
+    const high = this.quality === 'high';
+    let visual: THREE.Object3D | null = null;
+    let used: 'procedural' | 'glb' = 'procedural';
+    if (kind === 'glb' && spec?.glb) {
+      const obj = this.glb.instance(spec.glb, size);
+      if (obj) {
+        obj.scale.multiplyScalar(MM);
+        obj.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          m.castShadow = cast;
+          m.receiveShadow = this.shadows;
+        });
+        visual = obj;
+        used = 'glb';
+      }
+    }
+    if (!visual && kind !== 'basic') {
+      const model = this.procedural(f);
+      if (model) {
+        const g = new THREE.Group();
+        g.scale.setScalar(MM);
+        for (const part of model.parts) {
+          const mesh = new THREE.Mesh(part.geometry, this.lib.get(part.slot.mat, slotColor(part.slot, base), opacity, high));
+          mesh.castShadow = cast && !mesh.material.transparent;
+          mesh.receiveShadow = this.shadows;
+          g.add(mesh);
+        }
+        visual = g;
+      }
+    }
+    if (!visual) {
+      // basic: 기존 상자/원기둥 부품 (보이는 메시로 바로 선택)
+      for (const part of furnitureParts(f.presetKey, f.w, f.d, f.h)) {
+        const m = this.toneMaterial(part.tone, base, opacity);
+        const mesh = new THREE.Mesh(part.shape === 'cyl' ? this.cyl : this.box, m);
+        mesh.scale.set(part.sx * MM, part.sy * MM, part.sz * MM);
+        mesh.position.set(part.x * MM, part.y * MM, part.z * MM);
+        if (isFrontDisc(part)) {
+          mesh.rotation.x = Math.PI / 2;
+          mesh.scale.set(part.sx * MM, part.sz * MM, part.sx * MM);
+        }
+        if (cast) {
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+        }
+        mesh.userData = ud;
+        group.add(mesh);
+        this.pickables.push(mesh);
+      }
+      this.addContactShadow(f, spec?.contact, dim);
+      return 'basic';
+    }
+    group.add(visual);
+    // 선택 영역: 기본 부품 상자를 합친 보이지 않는 대리 메시 (시각 메시와 분리)
+    const proxy = new THREE.Mesh(this.proxyGeometry(f), this.pickMat);
+    proxy.userData = ud;
+    const holder = new THREE.Group();
+    holder.position.copy(group.position);
+    holder.rotation.copy(group.rotation);
+    holder.add(proxy);
+    this.pickRoot.add(holder);
+    this.pickables.push(proxy);
+    this.addContactShadow(f, spec?.contact, dim);
+    return used;
+  }
+
+  private modelKey(f: Furniture): string {
+    return `${f.presetKey}:${f.w}:${f.d}:${f.h}`;
+  }
+
+  private procedural(f: Furniture): ProceduralModel | null {
+    const key = this.modelKey(f);
+    this.usedModels.add(key);
+    let m = this.procCache.get(key);
+    if (m === undefined) {
+      const built = buildProcedural(f.presetKey, f.w, f.d, f.h);
+      if (!built) return null;
+      m = built;
+      this.procCache.set(key, m);
+    }
+    return m;
+  }
+
+  /** 선택용 대리 지오메트리 (mm → m 로 구워 둠): 기본 부품 상자들을 하나로 합침 */
+  private proxyGeometry(f: Furniture): THREE.BufferGeometry {
+    const key = this.modelKey(f);
+    this.usedModels.add(key);
+    let g = this.proxyCache.get(key);
+    if (!g) {
+      const boxes = furnitureParts(f.presetKey, f.w, f.d, f.h).map((p) =>
+        new THREE.BoxGeometry(p.sx * MM, p.sy * MM, p.sz * MM).translate(p.x * MM, p.y * MM, p.z * MM),
+      );
+      g = mergeGeometries(boxes, false) ?? new THREE.BoxGeometry(f.w * MM, f.h * MM, f.d * MM).translate(0, (f.h / 2) * MM, 0);
+      boxes.forEach((b) => b.dispose());
+      g.computeBoundingSphere();
+      this.proxyCache.set(key, g);
+    }
+    return g;
+  }
+
+  /** 이번 장면에 안 쓰인 모델 캐시 정리 (크기 초과 시) */
+  private evictModels(): void {
+    for (const cache of [this.procCache, this.proxyCache] as Map<string, ProceduralModel | THREE.BufferGeometry>[]) {
+      if (cache.size <= MODEL_CACHE_MAX) continue;
+      for (const [k, v] of cache) {
+        if (cache.size <= MODEL_CACHE_MAX) break;
+        if (this.usedModels.has(k)) continue;
+        if (v instanceof THREE.BufferGeometry) v.dispose();
+        else v.parts.forEach((p) => p.geometry.dispose());
+        cache.delete(k);
+      }
+    }
+  }
+
+  /** 바닥에 놓인 가구 아래 부드러운 접촉 그림자 (가구와 바닥이 붙어 보이게, 기본·고화질) */
+  private addContactShadow(f: Furniture, strength: number | undefined, dim: boolean): void {
+    if (this.quality === 'simple' || dim || f.z > 5) return;
+    const a = strength ?? 0.35;
+    if (a <= 0) return;
+    if (!this.contactTex) {
+      const n = 64;
+      this.contactTex = new THREE.DataTexture(contactShadowMask(n), n, n, THREE.RGBAFormat);
+      this.contactTex.magFilter = THREE.LinearFilter;
+      this.contactTex.minFilter = THREE.LinearFilter;
+      this.contactTex.needsUpdate = true;
+    }
+    const mat = this.mat(`contact:${a}`, () =>
+      new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: this.contactTex, transparent: true, opacity: a, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    );
+    const m = new THREE.Mesh(this.plane, mat);
+    const pad = 70;
+    m.scale.set((f.w + pad * 2) * MM, 1, (f.d + pad * 2) * MM);
+    m.position.set(f.x * MM, 0.0015, f.y * MM);
+    m.rotation.y = -(f.rotation * Math.PI) / 180;
+    m.renderOrder = 1;
+    this.root.add(m);
   }
 
   private toneMaterial(tone: PartTone, base: THREE.Color, opacity: number): THREE.Material {
@@ -1137,4 +1427,12 @@ export function webglAvailable(): boolean {
 function isWallPlate(f: Fixture): boolean {
   if (f.type === 'outlet' || f.type === 'switch' || f.type === 'lan') return true;
   return f.type === 'aircon' && Math.min(f.w, f.d) <= 60 && Math.max(f.w, f.d) <= 400 && f.h <= 400;
+}
+
+/** 재질 슬롯 색: 가구 색(문제 있으면 빨강) 기반 또는 고정 색 */
+function slotColor(slot: Slot, base: THREE.Color): string {
+  if (slot.color === 'base') return `#${base.getHexString()}`;
+  if (slot.color === 'baseDark') return `#${base.clone().multiplyScalar(0.55).getHexString()}`;
+  if (slot.color === 'baseLight') return `#${base.clone().lerp(new THREE.Color(0xffffff), 0.3).getHexString()}`;
+  return slot.color;
 }

@@ -21,9 +21,13 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
   ├─ core/store.ts       상태(project, selection, ui) + 이벤트 + History
   ├─ renderers/renderer2d.ts  SVG (viewBox=mm), 라벨 크기는 CSS 변수 --u(=mm/px)
   ├─ editors/interaction2d.ts  pointer events (마우스/터치/핀치/휠)
-  ├─ renderers/renderer3d.ts  dynamic import, 온디맨드 렌더, OrbitControls, 품질(realistic/simple), 걸어보기
+  ├─ renderers/renderer3d.ts  dynamic import, 온디맨드 렌더, OrbitControls, 품질(high 고화질/realistic 기본/simple 저사양), 걸어보기
   │    textures3d.ts         캔버스로 만든 바닥 질감 (외부 이미지 금지)
-  ├─ furniture/shapes.ts      프리셋별 3D 부품(상자/원기둥) — 순수 데이터, 치수 상자 안에 들어가야 함
+  ├─ furniture/shapes.ts      프리셋별 3D 부품(상자/원기둥) = basic 모델 + 선택용 대리 메시 — 순수 데이터, 치수 상자 안
+  ├─ furniture/models.ts      가구별 모델 방식 등록(MODEL_SPECS)·품질별 선택(chooseModel)·GLB 치수 검증(fitGlb) — 순수 로직
+  │    renderers/procedural3d.ts  파라메트릭 모델(RoundedBox·Lathe 등, 재질 슬롯별 병합, m 단위 박스 UV)
+  │    renderers/materials3d.ts   PBR 재질 라이브러리 13종(가죽·패브릭·오크·월넛·도장·금속·유리·화면), 질감은 texgen.ts(코드 생성)
+  │    renderers/glb3d.ts         GLB 지연 로딩(GLTFLoader+Meshopt, 동적 import)·바닥 중심 정규화·캐시
   ├─ models/walk.ts           걸어보기 이동/벽 충돌 (순수 함수)
   ├─ ui/inspector.ts     선택 객체 속성 편집 (모바일: 하단 시트)
   ├─ ui/sidebar.ts       공간/가구/설비/경고 목록, 시나리오
@@ -71,6 +75,14 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 버튼은 아이콘만 두지 말고 글자를 붙인다. 부가 편집 항목은 `fold()`로 접어 둔다.
 - 모바일: 선택 시 하단 시트에 가려지지 않게 `revealSelection()`으로 화면 이동.
 
+## 가구 3D 모델 (basic / procedural / glb)
+- 품질별: 저사양 = basic(기존 상자 부품) / 기본 = procedural(등록된 가구), 나머지 basic / 고화질 = GLB가 준비·치수 일치하면 glb, 아니면 procedural. 로딩 중·실패 시 대체 모델.
+- **기존 프리셋을 일괄 변경하지 않는다.** 새 모델은 `MODEL_SPECS`에 등록한 가구에만 적용. Furniture 데이터(w/d/h/x/y/z/rotation)는 세 방식이 똑같이 사용 → 저장 형식 변화 없음.
+- procedural 추가: `procedural3d.ts`의 `BUILDERS[key]` 작성(부품은 w×d×h 상자 안, 원점 = 바닥 중심, +z = 앞) + `MODEL_SPECS[key] = { procedural: true, contact }` → `tests/procedural.test.ts`가 외곽(상자 안·97% 이상 채움)·슬롯 수·삼각형 수 검사. 치수가 바뀌면 부품 길이만 늘이고 두께·반경은 실제 값 유지(비균등 스케일 금지).
+- GLB 추가: `public/models/<key>.glb`(glTF 정면 +Z, Y 위, 가능하면 `gltfpack -cc`로 Meshopt 압축) + `MODEL_SPECS[key].glb = { url: 'models/<key>.glb', unit: 'm' }`. 단위 변환 후 외곽이 등록 치수와 3%(tolerance) 넘게 다르면 늘리지 않고 procedural로 표시 + 콘솔 경고. Draco·KTX2는 디코더 파일이 필요해 아직 미사용.
+- 선택(클릭)은 보이는 메시가 아니라 basic 부품 상자를 합친 보이지 않는 대리 메시(`pickRoot`, 렌더링 안 함). 바닥 접촉 그림자는 `contact` 값(다리 있는 가구는 낮게).
+- 확인용: 콘솔에서 `homeplan.r3d.stats()` → 그리기 호출·삼각형·메모리·모델 방식별 개수·GLB 로딩 시간.
+
 ## 주요 알고리즘
 - 실측 자동 반영: `solveMeasurements`(x·y 기준선별 가중 최소 변경, 조건은 우선순위 순 가우스 소거로 독립/모순 판정) → `applySolve`(꼭짓점·설비·개구부 이동, 기록값 동기화). 직교 벽/방 치수에 사용.
 - 기울어진 벽 길이 변경: `planWallLength` → `VertexMoves` → `analyzeMoves`(복제본에 적용해 영향/충돌 계산) → 사용자 확인 → `applyVertexMoves`. `stretch`는 기준선 너머 모든 꼭짓점 평행 이동(직교 유지), `vertex`는 끝점만.
@@ -101,5 +113,5 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 
 ## 향후 작업 후보
 - NAS 동기화 어댑터 (`StorageAdapter` 구현: WebDAV/간단한 REST), 충돌 시 버전 비교
-- PDF 내보내기, glTF 가구 모델(선택적 지연 로딩), 우물천장 3D 표시, 방위 표시
+- PDF 내보내기, 실제 GLB 가구 파일 제작·등록(로더는 구현됨), 우물천장 3D 표시, 방위 표시
 - 측정 결과 저장, 치수선(dimension line) 객체

@@ -273,8 +273,9 @@ export class App {
     const qualitySeg = h(
       'div',
       { class: 'seg small', role: 'group', 'aria-label': '3D 품질' },
-      button('사실적', () => this.setQuality3d('realistic'), { class: `seg-btn${q === 'realistic' ? ' active' : ''}`, title: '나무 바닥·타일·조명·그림자(데스크톱) 표시' }),
-      button('간단', () => this.setQuality3d('simple'), { class: `seg-btn${q === 'simple' ? ' active' : ''}`, title: '단색으로 가볍게 (오래된 기기에서 빠름)' }),
+      button('고화질', () => this.setQuality3d('high'), { class: `seg-btn${q === 'high' ? ' active' : ''}`, title: '실제 재질·부드러운 그림자·부품 사이 그늘(데스크톱)까지 표시 — 화면이 가장 사실적이지만 무거움' }),
+      button('기본', () => this.setQuality3d('realistic'), { class: `seg-btn${q === 'realistic' ? ' active' : ''}`, title: '정밀 가구 모델·재질 질감·바닥 접촉 그림자·조명 (그림자는 데스크톱)' }),
+      button('저사양', () => this.setQuality3d('simple'), { class: `seg-btn${q === 'simple' ? ' active' : ''}`, title: '상자 모양 가구·단색으로 가볍게 (오래된 기기에서 빠름)' }),
     );
     if (r3.walking) {
       put(
@@ -651,7 +652,8 @@ export class App {
 
   private quality3d(): Quality3D {
     try {
-      return localStorage.getItem('homeplan3d:quality3d') === 'simple' ? 'simple' : 'realistic';
+      const v = localStorage.getItem('homeplan3d:quality3d');
+      return v === 'simple' || v === 'high' ? v : 'realistic';
     } catch {
       return 'realistic';
     }
