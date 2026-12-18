@@ -3,6 +3,7 @@ import { cloneProject, type Project } from './core/project';
 import { applyPhotoFixes } from './core/fixes';
 import { applyUserMeasurements } from './core/measurements';
 import { planReconcile } from './core/measure-solver';
+import { isNewVersion } from './core/app-version';
 import { makeInviteLink, parseInvite } from './storage/cloud';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, toast } from './ui/dialogs';
@@ -44,7 +45,11 @@ async function boot(): Promise<void> {
   // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 서버 최신본 확인 (실시간 신호가 끊겼을 수 있음)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && app.cloudActive) app.refreshCloud();
+    if (!document.hidden) void checkForUpdate();
   });
+  setInterval(() => {
+    if (!document.hidden) void checkForUpdate();
+  }, 5 * 60_000);
   if (loadError) {
     alertDialog(
       '저장된 프로젝트를 불러오지 못했습니다',
@@ -112,6 +117,21 @@ function requestPersistentStorage(): void {
 }
 
 /** PWA 오프라인 지원: HTTPS 또는 localhost 에서만 동작 (일반 LAN http 접속에서는 등록되지 않음) */
+/** 새 배포가 있으면 새로고침 안내 (한 번만). 도면은 자동 저장·실시간 공유라 새로고침해도 잃지 않음 */
+let updateNotified = false;
+async function checkForUpdate(): Promise<void> {
+  if (!import.meta.env.PROD || updateNotified || !navigator.onLine) return;
+  const cur = document.querySelector<HTMLScriptElement>('script[type="module"][src*="assets/index-"]')?.src ?? null;
+  try {
+    const res = await fetch('./index.html', { cache: 'no-store' });
+    if (!res.ok || !isNewVersion(cur, await res.text()) || updateNotified) return;
+    updateNotified = true;
+    toast('새 버전이 배포됐어요', 20_000, { label: '새로고침', run: () => location.reload() });
+  } catch {
+    /* 오프라인 등: 다음에 다시 확인 */
+  }
+}
+
 function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !window.isSecureContext) return;
   navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('서비스 워커 등록 실패', e));

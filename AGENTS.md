@@ -99,7 +99,7 @@ main.ts → ui/app.ts (App: 레이아웃·메뉴·자동저장·단축키)
 - 기존 사용자 데이터 보호: 손상 데이터 덮어쓰기 금지, 파괴적 작업은 `confirmDialog`.
 
 ## 현재 진행 상황 (2026-12-14 기준)
-- 배포: GitHub `recall2300/homeplan-3d` main에 push → Actions가 테스트·빌드 후 Pages(https://recall2300.github.io/homeplan-3d/)에 자동 배포. 기기 간 공유는 **실시간 공유(Supabase)만** 사용(2026-12-14 사용자 결정: 정적 공유본·여러 프로젝트 관리·JSON 불러오기·평면도 이미지 교체·공유 시작/끊기 UI 제거). 전용 Supabase 프로젝트 `homeplan`(서울), 초대 링크는 작성자가 만들어 전달. 공유 키·토큰은 저장소에 넣지 말 것.
+- 배포: GitHub `recall2300/homeplan-3d` main에 push → Actions가 테스트·빌드 후 Pages(https://recall2300.github.io/homeplan-3d/)에 자동 배포. 기기 간 공유는 **실시간 공유(Supabase)만** 사용(2026-12-14 사용자 결정: 정적 공유본·여러 프로젝트 관리·JSON 불러오기·평면도 이미지 교체·공유 시작/끊기 UI 제거). 전용 Supabase 프로젝트 `homeplan`(서울), 초대 링크는 작성자가 만들어 전달. 공유 키·토큰은 저장소에 넣지 말 것. 앱 밖(스크립트)에서 `home_put`으로 고쳤으면 `POST <url>/realtime/v1/api/broadcast`(헤더 apikey=공개 키, `{messages:[{topic:'home:<키>',event:'rev',payload:{rev},private:false}]}`)로 신호를 보내야 열린 기기에 바로 반영된다(앱끼리는 저장 후 자동 신호). 새 배포는 창을 다시 볼 때·5분마다 확인해 '새 버전이 배포됐어요 · 새로고침' 안내(`core/app-version.ts`).
 - 사진 반영 완료: 안방(마감·문·스위치·콘센트·에어컨 단자), 드레스룸(입구 문, 안방 욕실 문 위치, 대피공간, 흰 붙박이장, 스위치). 모두 `core/fixes.ts` `fixDressroomFromPhotos`로 기존 데이터에도 1회 보정.
 - 사진 반영 완료(2026-12-14): 거실(우물천장, 타일 아트월 메모, 월패드·스위치·콘센트·TV/랜 단자, 안방 문 옆 스위치·온도조절기), 주방(서쪽 키큰장, 싱크대 길이, 아일랜드, 상부장, 동쪽 냉장고장 빈 칸 2개 + 유리 장식장, 콘센트), 다용도실(싱크대 끝 접이식 유리문 — 모델엔 `sliding`, 가스 계량기, 세탁기 수전). `fixLivingKitchenFromPhotos`(묶음별 첫 1회), 시작 시 `applyPhotoFixes`로 전체 적용.
 - 작은방1(2026-12-14): 창 크기(창턱 550·높이 1650), 문 오른쪽 온도조절기·스위치, 서·동쪽 벽 콘센트(랜·TV 단자 포함) — `fixBed1FromPhotos`.

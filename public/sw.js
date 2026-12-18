@@ -35,8 +35,10 @@ async function put(req, res) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // 페이지(index.html)는 브라우저 HTTP 캐시(GitHub Pages 10분)도 건너뛰고 서버에 확인 → 배포 직후 새로고침하면 바로 새 판
+  const net = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req);
   e.respondWith(
-    fetch(req)
+    net
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
