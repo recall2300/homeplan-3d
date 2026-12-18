@@ -31,7 +31,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'kallax-4x3', name: '선반 (이케아 칼락스 4×3 + 하부프레임, 드뢰나 수납함 4개)', category: '서재', w: 1470, d: 390, h: 1290, color: '#f4f4f2', mine: true },
   { key: 'desk-utespelare', name: '게이밍 책상 (이케아 우테스펠라레 160×80)', category: '서재', w: 1600, d: 800, h: 750, color: '#d9cdb8', mine: true },
   { key: 'robot-steam-ultra', name: '로봇청소기 (삼성 비스포크 AI 스팀, 스테이션 + 본체)', category: '가전', w: 444, d: 510, h: 520, color: '#e9e9e6', mine: true, clearanceCheck: false },
-  { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹, 내추럴오크, 하부서랍 2)', category: '침실', w: 1976, d: 2147, h: 912, color: '#c9a578', mine: true, supportHeight: 245 },
+  { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹 기본형+서랍, 내추럴오크)', category: '침실', w: 1650, d: 2147, h: 912, color: '#c9a578', mine: true, supportHeight: 245 },
   { key: 'tvstand-legato-candidate', name: '[후보] 거실장 (일룸 레가토 2000폭 AV장, 다크우드+그레이매트, 권장하중 50kg)', category: '거실', w: 2000, d: 411, h: 400, color: '#4a3428', mine: true },
   { key: 'tvstand-superhome-candidate', name: '[후보] 거실장 (슈퍼홈 그란데W 2000, 월넛, 하중 미표기)', category: '거실', w: 1996, d: 420, h: 420, color: '#5d4030', mine: true },
   { key: 'sofa-landskrona', name: '3인 소파 (이케아 란스크로나, 다크베이지)', category: '거실', w: 2040, d: 890, h: 780, color: '#a8917d', mine: true },
