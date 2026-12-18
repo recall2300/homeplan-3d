@@ -26,7 +26,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'chair-livart-technic', name: '사무용 의자 (리바트하움 뉴 테크닉, 블랙)', category: '서재', w: 690, d: 565, h: 1215, color: '#3a3d42', mine: true },
   { key: 'kallax-4x3', name: '선반 (이케아 칼락스 4×3 + 하부프레임, 드뢰나 수납함 4개)', category: '서재', w: 1470, d: 390, h: 1290, color: '#f4f4f2', mine: true },
   { key: 'desk-utespelare', name: '게이밍 책상 (이케아 우테스펠라레 160×80)', category: '서재', w: 1600, d: 800, h: 750, color: '#d9cdb8', mine: true },
-  { key: 'robot-steam-ultra', name: '로봇청소기 (삼성 비스포크 AI 스팀 자동 급배수, 스테이션 + 본체)', category: '가전', w: 410, d: 513, h: 320, color: '#e9e9e6', mine: true, clearanceCheck: false },
+  { key: 'robot-steam-ultra', name: '로봇청소기 (삼성 비스포크 AI 스팀, 스테이션 + 본체)', category: '가전', w: 444, d: 510, h: 520, color: '#e9e9e6', mine: true, clearanceCheck: false },
   { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹, 내추럴오크, 하부서랍 2)', category: '침실', w: 1976, d: 2147, h: 912, color: '#c9a578', mine: true },
   { key: 'sofa-landskrona', name: '3인 소파 (이케아 란스크로나, 다크베이지)', category: '거실', w: 2040, d: 890, h: 780, color: '#a8917d', mine: true },
   { key: 'mattress', name: '매트리스 (퀸)', category: '침실', w: 1500, d: 2000, h: 250, color: '#f1ece2' },
