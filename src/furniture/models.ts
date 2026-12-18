@@ -48,6 +48,8 @@ export const MODEL_SPECS: Record<string, ModelSpec> = {
   'desk-utespelare': { procedural: true, contact: 0.18 },
   'chair-livart-technic': { procedural: true, contact: 0.22 },
   'robot-steam-ultra': { procedural: true, contact: 0.45 },
+  'tvstand-legato-candidate': { procedural: true, contact: 0.3 },
+  'tvstand-superhome-candidate': { procedural: true, contact: 0.3 },
 };
 
 export type GlbState = 'ready' | 'loading' | 'failed' | 'mismatch' | undefined;

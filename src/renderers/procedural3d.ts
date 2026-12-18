@@ -146,27 +146,39 @@ const BUILDERS: Record<string, BuildFn> = {
     b.rbox(knit, -W, 0, -D, W, h - top - 20, D, 30);
     b.rbox(S.fixed('fabric', '#8d8c88'), -W + 1, h - top - 24, -D + 1, W - 1, h - top + 2, D - 1, 10);
     b.rbox(knit, -W + 12, h - top - 4, -D + 12, W - 12, h, D - 12, 38, { seg: 4 });
+    // 앞(발쪽) 옆면: 세로 퀼팅선 7줄 + 브랜드 라벨 (shapes.ts 와 같은 위치, 표면에서 2~3mm)
+    const seam = S.fixed('fabric', '#dcd6cb');
+    for (let i = 1; i < 8; i++) {
+      const x = -W + (w / 8) * i;
+      b.rbox(seam, x - 3, 15, D - 1, x + 3, h - top - 35, D + 2, 1);
+    }
+    b.rbox(S.fixed('fabric', '#5a5d61'), W - 260, h - top - 110, D - 1, W - 190, h - top - 40, D + 3, 3);
   },
 
-  // 한샘 포엠 호텔침대 킹: 원목 무늬 평상형 받침(245) + 통판 헤드보드(912) + 한쪽 서랍 2개(손잡이 홈) + 헤드보드 콘센트
+  // 한샘 포엠 호텔침대 킹 기본형+서랍: 원목 무늬 평상형 받침(245) + 통판 헤드보드(912, 헤드 조명 바) + 한쪽 서랍 2개(손잡이 홈)
+  // 폭이 1650 보다 크면 오른쪽에 멀티 패널(선반 2단·콘센트·조명) — shapes.ts 와 같은 규칙
   'bed-poem-king': (b, w, d, h) => {
     const W = w / 2;
     const D = d / 2;
     const oak = S.base('oak');
     const dark = S.fixed('paintMatte', '#2e2a26');
+    const lightBar = S.fixed('plastic', '#f3efe6');
     const headT = Math.min(60, d * 0.05);
     const base = Math.min(245, h * 0.3);
     const leg = 15;
     const top = 25;
     const z0 = -D + headT;
-    b.rbox(oak, -W, 0, -D, W, h, z0, 8); // 헤드보드
-    b.rbox(oak, -W, base - top, z0, W, base, D, 5); // 상판
-    b.rbox(oak, -W, leg, D - 25, W, base - top, D, 4); // 발쪽 판
+    const panelW = Math.max(0, w - 1650);
+    const R = W - panelW; // 침대 본체 오른쪽 끝
+    b.rbox(oak, -W, 0, -D, R, h, z0, 8); // 헤드보드
+    b.rbox(lightBar, -W + 60, h - 90, z0 - 1, R - 60, h - 78, z0 + 5, 3); // 헤드 조명 바
+    b.rbox(oak, -W, base - top, z0, R, base, D, 5); // 상판
+    b.rbox(oak, -W, leg, D - 25, R, base - top, D, 4); // 발쪽 판
     b.rbox(oak, -W, leg, z0, -W + 25, base - top, D - 25, 3); // 서랍 없는 옆판
-    b.rbox(dark, W - 40, leg, z0, W - 26, base - top, D - 25, 1); // 서랍 뒤 몸통 (틈 사이로 어둡게)
-    b.rbox(dark, -W + 25, leg, z0, W - 40, leg + 18, D - 25, 1); // 바닥 받침
+    b.rbox(dark, R - 40, leg, z0, R - 26, base - top, D - 25, 1); // 서랍 뒤 몸통 (틈 사이로 어둡게)
+    b.rbox(dark, -W + 25, leg, z0, R - 40, leg + 18, D - 25, 1); // 바닥 받침
     for (const sx of [-1, 1]) for (const sz of [0, 1]) {
-      const x = sx < 0 ? -W + 35 : W - 65;
+      const x = sx < 0 ? -W + 35 : R - 65;
       const z = sz === 0 ? z0 + 20 : D - 55;
       b.rbox(dark, x, 0, z, x + 30, leg, z + 30, 2);
     }
@@ -176,14 +188,16 @@ const BUILDERS: Record<string, BuildFn> = {
     for (let i = 0; i < 2; i++) {
       const za = z0 + 15 + len * i;
       const zb = za + len - 8;
-      b.rbox(oak, W - 25, leg + 8, za, W, base - top - 3 - groove, zb, 3);
-      b.rbox(oak, W - 25, base - top - 3 - groove, za, W - 12, base - top - 3, zb, 1);
+      b.rbox(oak, R - 25, leg + 8, za, R, base - top - 3 - groove, zb, 3);
+      b.rbox(oak, R - 25, base - top - 3 - groove, za, R - 12, base - top - 3, zb, 1);
     }
-    // 헤드보드 콘센트 (검은 판 + 구멍 2개)
-    const ox = -W + 160;
-    const oy = base + 170;
-    b.rbox(S.fixed('plastic', '#1b1c1e'), ox - 40, oy - 40, z0, ox + 40, oy + 40, z0 + 6, 4);
-    for (const dx of [-11, 11]) b.rbox(S.fixed('plastic', '#050505'), ox + dx - 3, oy - 3, z0 + 5, ox + dx + 3, oy + 3, z0 + 7, 0);
+    if (panelW > 40) {
+      b.rbox(oak, R, 0, -D, W, h, z0, 8);
+      for (const k of [0.32, 0.55]) b.rbox(oak, R + 25, h * k, z0, W - 25, h * k + 22, z0 + 180, 3); // 선반
+      const cx = R + panelW / 2;
+      b.rbox(S.fixed('plastic', '#1b1c1e'), cx - 55, base + 120, z0, cx + 55, base + 190, z0 + 8, 4); // 콘센트·USB
+      b.rbox(lightBar, R + 30, h - 90, z0 - 1, W - 30, h - 78, z0 + 5, 3);
+    }
   },
 
   // 이케아 란스크로나 3인: 금속 다리 150, 좌석 440, 팔걸이 폭 120, 두툼한 방석 2 + 뒤로 기운 등쿠션 2
@@ -220,13 +234,24 @@ const BUILDERS: Record<string, BuildFn> = {
     }
   },
 
-  // 삼성 QNF95 75": 얇은 패널 + 알루미늄 테두리 + 반사 유리 화면
+  // 삼성 QNF95 KQ75QNF95AFXKR 스탠드형: 패널 1670×957.4×27.7, 전체 높이 1017.2, 스탠드 발 폭 416.9·깊이 301.2
+  // 패널은 발 앞쪽에 서고 목이 뒤로 뻗음 (shapes.ts 와 같은 배치). 알루미늄 테두리 + 반사 유리 화면
   'tv-qnf95-75': (b, w, d, h) => {
     const W = w / 2;
     const D = d / 2;
-    b.rbox(S.fixed('plastic', '#1c1d1f'), -W + 2, 2, -D, W - 2, h - 2, D - 5, 6); // 뒷판
-    b.rbox(S.fixed('aluminium', '#3d3e40'), -W, 0, D - 8, W, h, D - 1, 3); // 테두리
-    b.rbox(S.base('screen'), -W + 5, 5, D - 3, W - 5, h - 5, D, 1); // 화면
+    const panelT = 28;
+    const footW = Math.min(417, w);
+    const panelH = Math.min(957, h);
+    const panelBottom = Math.max(0, h - panelH);
+    const pz = Math.min(D, Math.max(-D + panelT, D - 85)); // 패널 앞면
+    const stand = S.fixed('aluminium', '#4a4c4f');
+    if (panelBottom > 5) {
+      b.rbox(stand, -footW / 2, 0, -D, footW / 2, 22, D, 8); // 스탠드 발 (얇은 판)
+      b.rbox(stand, -85, 18, pz - panelT - 120, 85, panelBottom + 60, pz - panelT, 10); // 목
+    }
+    b.rbox(S.fixed('plastic', '#1c1d1f'), -W + 2, panelBottom + 2, pz - panelT, W - 2, h - 2, pz - 4, 5); // 뒷판
+    b.rbox(S.fixed('aluminium', '#3d3e40'), -W, panelBottom, pz - 7, W, h, pz - 1, 3); // 테두리
+    b.rbox(S.base('screen'), -W + 5, panelBottom + 5, pz - 3, W - 5, h - 5, pz, 1); // 화면
   },
 
   // 이케아 칼락스 4×3 + 하부프레임 + 드뢰나 4: 바깥판 38(모서리 살짝 둥금), 칸막이 15
@@ -289,7 +314,16 @@ const BUILDERS: Record<string, BuildFn> = {
       b.rbox(metal, x0 - 5, 0, D - 50 - legT, x0 + legT + 5, 12, D - 30, 3);
     }
     b.rbox(metal, -W + 60, h - top - 90, -D + 60, W - 60, h - top - 60, -D + 90, 4);
+    // 케이블 트레이 (상판 아래 뒤쪽, 검은 그물망 바구니: 바닥 + 앞 테두리)
+    const tray = S.fixed('powderMetal', '#26272a');
+    b.rbox(tray, -W + 120, h - top - 150, -D + 35, W - 120, h - top - 142, -D + 150, 2);
+    b.rbox(tray, -W + 120, h - top - 150, -D + 142, W - 120, h - top - 95, -D + 150, 2);
   },
+
+  // 거실장 후보 (일룸 레가토 2000 AV장 / 슈퍼홈 그란데W 2000): 다리 60 + 몸통 + 상판 + 도어 4짝 (shapes.ts 와 같은 배치)
+  // 레가토 = 다크우드 몸통 + 가운데 그레이매트 도어 2, 슈퍼홈 = 월넛
+  'tvstand-legato-candidate': (b, w, d, h) => tvStand(b, w, d, h, true),
+  'tvstand-superhome-candidate': (b, w, d, h) => tvStand(b, w, d, h, false),
 
   // 리바트하움 뉴 테크닉: 5발 받침 + 바퀴 + 크롬 가스실린더 + 패브릭 좌판 + 메시 등받이 + 헤드레스트 + 팔걸이
   'chair-livart-technic': (b, w, d, h) => {
@@ -349,6 +383,27 @@ const BUILDERS: Record<string, BuildFn> = {
     b.cylY(S.fixed('plastic', '#2a2b2d'), 0, D - rr - rr * 0.35, y1 - 2, Math.min(y1 + 14, h), 42, 38, 24); // 라이다
   },
 };
+
+function tvStand(b: Builder, w: number, d: number, h: number, legato: boolean): void {
+  const W = w / 2;
+  const D = d / 2;
+  const wood = S.base('walnut');
+  const legH = 60;
+  b.rbox(wood, -W, legH, -D, W, h - 25, D - 6, 3);
+  b.rbox(S.base('walnut'), -W, h - 25, -D, W, h, D, 4); // 상판
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * (W - 50 - 17.5);
+    const z = sz * (D - 50 - 17.5);
+    b.cylY(S.fixed('powderMetal', '#2a2622'), x, z, 0, legH, 16, 18, 16);
+  }
+  const doors = 4;
+  const dw = (w - 40) / doors;
+  for (let i = 0; i < doors; i++) {
+    const x0 = -W + 20 + dw * i + 5;
+    const gray = legato && (i === 1 || i === 2);
+    b.rbox(gray ? S.fixed('paintMatte', '#6f7173') : wood, x0, legH + 20, D - 6, x0 + dw - 10, h - 45, D, 2);
+  }
+}
 
 export function hasProcedural(presetKey: string): boolean {
   return presetKey in BUILDERS;
