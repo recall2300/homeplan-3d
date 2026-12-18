@@ -22,6 +22,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'bed-king', name: '킹 침대', category: '침실', w: 1600, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-frame', name: '침대 프레임 (퀸)', category: '침실', w: 1600, d: 2150, h: 250, color: '#a07c5a' },
   { key: 'mattress-king', name: '매트리스 (킹, 지누스 얼티마 30cm)', category: '침실', w: 1650, d: 2000, h: 300, color: '#f1ece2', mine: true },
+  { key: 'tv-qnf95-75', name: 'TV 75인치 (삼성 Neo QLED QNF95, 벽걸이·치수 근사)', category: '거실', w: 1670, d: 30, h: 960, z: 570, color: '#2b2b2b', mine: true },
   { key: 'sofa-landskrona', name: '3인 소파 (이케아 란스크로나, 다크베이지)', category: '거실', w: 2040, d: 890, h: 780, color: '#a8917d', mine: true },
   { key: 'mattress', name: '매트리스 (퀸)', category: '침실', w: 1500, d: 2000, h: 250, color: '#f1ece2' },
   { key: 'desk', name: '컴퓨터 책상', category: '서재', w: 1400, d: 700, h: 730, color: '#c9a77c' },

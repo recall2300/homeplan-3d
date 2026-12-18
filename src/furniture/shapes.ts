@@ -155,6 +155,7 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       ];
     }
     case 'tv':
+    case 'tv-qnf95-75':
       return [box(-W, 0, -D, W, h, D - 3, 'dark'), box(-W + 15, 15, D - 4, W - 15, h - 15, D, 'screen')];
     case 'tv-stand':
     case 'drawer': {
