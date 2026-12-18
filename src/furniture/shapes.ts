@@ -172,6 +172,30 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         cyl(0, D - robot / 2, 20, Math.min(120, h), robot, 'dark'), // 로봇 본체
       ];
     }
+    case 'bed-poem-king': {
+      // 한샘 포엠 호텔침대: 평상형 받침(높이 245, 옆판 230) + 헤드보드(912) + 한쪽 옆면 하부서랍 2개 + 헤드보드 콘센트
+      const headT = Math.min(60, d * 0.05);
+      const base = Math.min(245, h * 0.3);
+      const leg = 15;
+      const top = 25;
+      const z0 = -D + headT;
+      const parts: FurniturePart[] = [
+        box(-W, 0, -D, W, h, z0, 'main'), // 헤드보드
+        box(-W, base - top, z0, W, base, D, 'main'), // 상판
+        box(-W, leg, D - 25, W, base - top, D, 'main'), // 발쪽 판
+        box(-W, leg, z0, -W + 25, base - top, D, 'main'), // 서랍 없는 옆판
+        box(-W + 25, leg, z0, W - 25, leg + 18, D - 25, 'dark'), // 바닥 받침
+        ...legs(w, d - headT, leg, 30, 20, 'dark').map((q) => ({ ...q, z: q.z + headT / 2 })),
+        box(-W + 120, base + 130, z0, -W + 200, base + 210, z0 + 6, 'screen'), // 콘센트
+      ];
+      // 서랍 2개 (오른쪽 옆면, 앞판 높이 195)
+      const len = (d - headT - 25 - 30) / 2;
+      for (let i = 0; i < 2; i++) {
+        const za = z0 + 10 + len * i + 5;
+        parts.push(box(W - 25, leg + 15, za, W, leg + 15 + 195, za + len - 10, 'light'));
+      }
+      return parts;
+    }
     case 'mattress-king': {
       // 유로탑 매트리스: 본체 + 회색 띠 + 위 패드
       const top = Math.min(80, h * 0.3);
