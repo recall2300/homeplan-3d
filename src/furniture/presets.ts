@@ -26,7 +26,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'bed-king', name: '킹 침대', category: '침실', w: 1600, d: 2000, h: 450, color: '#d9cbb6' },
   { key: 'bed-frame', name: '침대 프레임 (퀸)', category: '침실', w: 1600, d: 2150, h: 250, color: '#a07c5a' },
   { key: 'mattress-king', name: '매트리스 (킹, 지누스 얼티마 30cm)', category: '침실', w: 1650, d: 2000, h: 300, color: '#f1ece2', mine: true, stacksOn: ['bed-poem-king', 'bed-frame', 'bed-king'] },
-  { key: 'tv-qnf95-75', name: 'TV 75인치 (삼성 Neo QLED QNF95, 스탠드형)', category: '거실', w: 1670, d: 301, h: 1017, z: 0, color: '#2b2b2b', mine: true, stacksOn: ['tvstand-legato-candidate', 'tvstand-superhome-candidate', 'tv-stand'] },
+  { key: 'tv-qnf95-75', name: 'TV 75인치 (삼성 Neo QLED QNF95 KQ75QNF95AFXKR, 스탠드형)', category: '거실', w: 1670, d: 301, h: 1017, z: 0, color: '#2b2b2b', mine: true, stacksOn: ['tvstand-legato-candidate', 'tvstand-superhome-candidate', 'tv-stand'] },
   { key: 'chair-livart-technic', name: '사무용 의자 (리바트하움 뉴 테크닉, 블랙)', category: '서재', w: 690, d: 565, h: 1215, color: '#3a3d42', mine: true },
   { key: 'kallax-4x3', name: '선반 (이케아 칼락스 4×3 + 하부프레임, 드뢰나 수납함 4개)', category: '서재', w: 1470, d: 390, h: 1290, color: '#f4f4f2', mine: true },
   { key: 'desk-utespelare', name: '게이밍 책상 (이케아 우테스펠라레 160×80)', category: '서재', w: 1600, d: 800, h: 750, color: '#d9cdb8', mine: true },

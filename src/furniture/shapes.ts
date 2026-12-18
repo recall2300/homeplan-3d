@@ -282,14 +282,17 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     case 'tv':
       return [box(-W, 0, -D, W, h, D - 3, 'dark'), box(-W + 15, 15, D - 4, W - 15, h - 15, D, 'screen')];
     case 'tv-qnf95-75': {
-      // 삼성 QNF95 스탠드형: 패널 두께 약 28, 중앙 목 + 깊이 301 스탠드 발
+      // 삼성 QNF95 KQ75QNF95AFXKR 스탠드형: 패널 1670x957.4x27.7, 전체 높이 1017.2,
+      // 스탠드 발 폭 416.9·깊이 301.2, 패널은 발 앞쪽에 서고 목이 뒤로 뻗음
       const panelT = 28;
-      const footW = Math.min(420, w * 0.3);
+      const footW = 417;
+      const panelBottom = Math.max(0, h - 957);
+      const pz = D - 85; // 패널 앞면 위치 (발 앞끝에서 85 안쪽)
       return [
-        box(-footW / 2, 0, -D, footW / 2, 25, D, 'metal'), // 스탠드 발
-        box(-90, 25, -D + 40, 90, 110, -D + 40 + panelT + 30, 'dark'), // 목
-        box(-W, 60, -D + 40, W, h, -D + 40 + panelT, 'dark'), // 패널
-        box(-W + 12, 72, -D + 40 + panelT, W - 12, h - 12, -D + 40 + panelT + 3, 'screen'), // 화면
+        box(-footW / 2, 0, -D, footW / 2, 22, D, 'metal'), // 스탠드 발
+        box(-85, 22, pz - panelT - 120, 85, panelBottom + 60, pz - panelT, 'dark'), // 목
+        box(-W, panelBottom, pz - panelT, W, h, pz, 'dark'), // 패널
+        box(-W + 10, panelBottom + 10, pz, W - 10, h - 10, pz + 3, 'screen'), // 화면
       ];
     }
     case 'tvstand-legato-candidate':
