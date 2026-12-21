@@ -50,6 +50,28 @@ function legs(w: number, d: number, top: number, size: number, inset: number, to
 export function furnitureParts(presetKey: string, w: number, d: number, h: number): FurniturePart[] {
   const W = w / 2;
   const D = d / 2;
+  if (presetKey.startsWith('sofa-pave-cloud-')) {
+    // 페이브 클라우드: 넓은 팔걸이 370 + 위 가죽 롤, 등받이 깊이 370, 좌석 430, 모듈 2(3인)·3(4인)
+    const arm = Math.min(370, w * 0.18);
+    const back = Math.min(370, d * 0.35);
+    const seatTop = Math.min(430, h * 0.57);
+    const n = w > 2500 ? 3 : 2;
+    const inner = w - arm * 2;
+    const parts: FurniturePart[] = [
+      box(-W, 30, -D, -W + arm, h, D, 'main'),
+      box(W - arm, 30, -D, W, h, D, 'main'),
+      box(-W + arm, 30, -D, W - arm, h, -D + back - 60, 'main'),
+      box(-W + arm, 30, -D + back - 60, W - arm, seatTop - 150, D, 'main'),
+      ...legs(w, d, 30, 44, 68, 'dark', true),
+    ];
+    for (let i = 0; i < n; i++) {
+      const x0 = -W + arm + (inner / n) * i + 4;
+      const x1 = -W + arm + (inner / n) * (i + 1) - 4;
+      parts.push(box(x0, seatTop - 150, -D + back, x1, seatTop, D - 12, 'light'));
+      parts.push(box(x0, seatTop, -D + back - 130, x1, h - 80, -D + back + 10, 'light'));
+    }
+    return parts;
+  }
   switch (presetKey) {
     case 'sofa': {
       const arm = Math.min(180, w * 0.1);

@@ -52,6 +52,7 @@ export const MODEL_SPECS: Record<string, ModelSpec> = {
   'tvstand-superhome-candidate': { procedural: true, contact: 0.3 },
   'sofa-kivik': { procedural: true, contact: 0.55 },
   'table-stockholm': { procedural: true, contact: 0.12 },
+  ...Object.fromEntries(['3', '4'].flatMap((n) => ['white', 'black', 'tan'].map((c) => [`sofa-pave-cloud-${n}-${c}`, { procedural: true, contact: 0.5 }]))),
 };
 
 export type GlbState = 'ready' | 'loading' | 'failed' | 'mismatch' | undefined;

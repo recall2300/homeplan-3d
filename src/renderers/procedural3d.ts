@@ -459,6 +459,49 @@ const BUILDERS: Record<string, BuildFn> = {
   },
 };
 
+// 오늘의집 레이어 페이브 클라우드 천연가죽 소파 (3인 W2100 / 4인 W2850, D1050, H760): 모듈 2·3개, 넓은 팔걸이(370),
+// 팔걸이·등받이 위를 감싸는 두툼한 가죽 롤, 바깥 몸통 = PVC, 앉는 면·안쪽 = 천연가죽, 좌석 깊이 680
+function paveCloud(b: Builder, w: number, d: number, h: number): void {
+  const W = w / 2;
+  const D = d / 2;
+  const hide = S.base('leather');
+  const pvc = S.base('leatherFaux');
+  const foot = 30;
+  const arm = Math.min(370, w * 0.18);
+  const back = Math.min(370, d * 0.35); // 1050 - 좌석 깊이 680
+  const seatTop = Math.min(430, h * 0.57);
+  const seatBase = seatTop - 150;
+  const shellTop = h - 90;
+  const roll = 110;
+  const n = w > 2500 ? 3 : 2;
+  for (const sx of [-1, 1]) {
+    const xo = sx * W;
+    const xi = sx * (W - arm);
+    const [a0, a1] = sx < 0 ? [xo + 25, xi] : [xi, xo - 25];
+    b.rbox(pvc, a0, foot, -D + 25, a1, shellTop, D - 10, 30); // 팔걸이 몸통 (PVC)
+    const [r0, r1] = sx < 0 ? [xo, xi] : [xi, xo];
+    b.rbox(hide, r0, h - roll, -D, r1, h, D, 50, { seg: 4 }); // 팔걸이 위 가죽 롤 (바깥으로 살짝 넘침)
+    const [f0, f1] = sx < 0 ? [xi - 70, xi] : [xi, xi + 70];
+    b.rbox(hide, f0, seatBase, -D + back - 60, f1, h - roll + 20, D - 30, 30); // 팔걸이 안쪽 가죽면
+  }
+  b.rbox(pvc, -W + arm - 10, foot, -D + 25, W - arm + 10, shellTop, -D + back - 60, 30); // 등받이 몸통
+  b.rbox(hide, -W + arm - 10, h - roll, -D, W - arm + 10, h, -D + back - 30, 50, { seg: 4 }); // 등받이 위 가죽 롤
+  b.rbox(pvc, -W + arm - 10, foot, -D + back - 70, W - arm + 10, seatBase, D - 25, 20); // 좌석 받침
+  const inner = w - arm * 2;
+  const tilt = (7 * Math.PI) / 180;
+  for (let i = 0; i < n; i++) {
+    const x0 = -W + arm + (inner / n) * i + 4;
+    const x1 = -W + arm + (inner / n) * (i + 1) - 4;
+    b.rbox(hide, x0, seatBase, -D + back, x1, seatTop, D - 12, 55, { seg: 4 }); // 방석 (구스)
+    b.rbox(hide, x0, seatTop - 10, -D + back - 130, x1, h - roll + 30, -D + back + 10, 60, { seg: 4, rotX: -tilt }); // 등쿠션
+  }
+  const black = S.fixed('plastic', '#161616');
+  const xs = [-W + 90, W - 90];
+  for (let i = 1; i < n; i++) xs.push(-W + arm + (inner / n) * i);
+  for (const x of xs) for (const z of [-D + 90, D - 90]) b.cylY(black, x, z, 0, foot + 2, 22, 22, 12);
+}
+for (const size of ['3', '4']) for (const color of ['white', 'black', 'tan']) BUILDERS[`sofa-pave-cloud-${size}-${color}`] = paveCloud;
+
 function tvStand(b: Builder, w: number, d: number, h: number, legato: boolean): void {
   const W = w / 2;
   const D = d / 2;
