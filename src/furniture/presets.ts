@@ -34,6 +34,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹 기본형+서랍, 내추럴오크)', category: '침실', w: 1650, d: 2147, h: 912, color: '#c9a578', mine: true, supportHeight: 245 },
   { key: 'tvstand-legato-candidate', name: '[후보] 거실장 (일룸 레가토 2000폭 AV장, 다크우드+그레이매트, 권장하중 50kg)', category: '거실', w: 2000, d: 411, h: 400, color: '#4a3428', mine: true },
   { key: 'tvstand-superhome-candidate', name: '[후보] 거실장 (슈퍼홈 그란데W 2000, 월넛, 하중 미표기)', category: '거실', w: 1996, d: 420, h: 420, color: '#5d4030', mine: true },
+  { key: 'sofa-jesto-4', name: '4인 소파 (까사미아 벨로씨 제스토, 앰버브라운)', category: '거실', w: 2700, d: 920, h: 780, color: '#975535', mine: true },
   { key: 'sofa-kivik', name: '3인 소파 (이케아 쉬비크, 그란/봄스타드 블랙 가죽)', category: '거실', w: 2280, d: 950, h: 830, color: '#1f1f21', mine: true },
   { key: 'table-stockholm', name: '커피테이블 (이케아 스톡홀름 180×59, 호두나무무늬목)', category: '거실', w: 1800, d: 590, h: 400, color: '#6b4a33', mine: true },
   { key: 'sofa-pave-cloud-3-white', name: '3인 소파 (오늘의집 레이어 페이브 클라우드 천연가죽, 웜화이트)', category: '거실', w: 2100, d: 1050, h: 760, color: '#e6ded0', mine: true },

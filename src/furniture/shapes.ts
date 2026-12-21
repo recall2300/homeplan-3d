@@ -113,6 +113,24 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     }
     case 'bed-frame':
       return [box(-W, 80, -D, W, h, D, 'main'), box(-W, 0, -D, W, Math.max(h + 500, 800), -D + 80, 'main'), ...legs(w, d, 80, 60, 30, 'dark')];
+    case 'sofa-jesto-4': {
+      // 헤드쿠션 제외. 외형 치수는 제품 사양, 세부 비율은 사진 기준.
+      const parts = [box(-W, 0.18*h, -D, W, 0.31*h, D, 'main')];
+      for (const side of [-1, 1]) {
+        const x = side * 0.203 * w;
+        const arm = side * 0.454 * w;
+        parts.push(
+          box(x - 0.202*w, 0.31*h, -0.34*d, x + 0.202*w, 0.55*h, D, 'light'),
+          box(x - 0.202*w, 0.31*h, -D, x + 0.202*w, h, -0.2*d, 'main'),
+          box(arm - 0.046*w, 0.18*h, -D, arm + 0.046*w, 0.56*h, D, 'main'),
+          box(arm - (0.061 + side*0.015)*w, 0.56*h, -0.4*d, arm + (0.061 - side*0.015)*w, 0.72*h, D, 'light'),
+        );
+      }
+      for (const x of [-0.45*w, 0, 0.45*w]) {
+        for (const z of [-0.38*d, 0.38*d]) parts.push(box(x-0.005*w, 0, z-0.015*d, x+0.005*w, 0.18*h, z+0.015*d, 'metal'));
+      }
+      return parts;
+    }
     case 'sofa-kivik': {
       // 이케아 쉬비크 3인: 좌석 450·깊이 600, 상자형 팔걸이 240, 낮은 등판 + 등쿠션 2, 검은 발 20
       const foot = 20;

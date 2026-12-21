@@ -50,6 +50,7 @@ export const MODEL_SPECS: Record<string, ModelSpec> = {
   'robot-steam-ultra': { procedural: true, contact: 0.45 },
   'tvstand-legato-candidate': { procedural: true, contact: 0.3 },
   'tvstand-superhome-candidate': { procedural: true, contact: 0.3 },
+  'sofa-jesto-4': { procedural: true, contact: 0.35 },
   'sofa-kivik': { procedural: true, contact: 0.55 },
   'table-stockholm': { procedural: true, contact: 0.12 },
   ...Object.fromEntries(['3', '4'].flatMap((n) => ['white', 'black', 'tan'].map((c) => [`sofa-pave-cloud-${n}-${c}`, { procedural: true, contact: 0.5 }]))),

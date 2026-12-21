@@ -1,3 +1,4 @@
+import { furnitureParts } from '../furniture/shapes';
 /**
  * 파라메트릭(Procedural) 가구 모델 — 실제 제품의 모서리 곡률·부품 구조를 재현.
  * - 로컬 좌표(mm): x = 가로(-w/2..w/2), y = 높이(0..h), z = 깊이(-d/2..d/2), +z = 앞 (shapes.ts 와 같음)
@@ -255,6 +256,14 @@ const BUILDERS: Record<string, BuildFn> = {
 
   // 이케아 쉬비크 3인 (그란/봄스타드 블랙): 2280×950×830, 좌석 높이 450·깊이 600, 넓은 상자형 팔걸이 240,
   // 가죽 방석 2 + 등쿠션 2(살짝 뒤로 기움), 안쪽으로 들어간 검은 발 (좌석 = 천연가죽, 몸통 = 인조가죽)
+  'sofa-jesto-4': (b, w, d, h) => {
+    for (const p of furnitureParts('sofa-jesto-4', w, d, h)) {
+      const foot = p.tone === 'metal';
+      const mat = foot ? S.fixed('plastic', '#272423') : S.base('leather');
+      const radius = foot ? 4 : p.sy > h * 0.4 || p.tone === 'light' ? 74 : 30;
+      b.rbox(mat, p.x-p.sx/2, p.y-p.sy/2, p.z-p.sz/2, p.x+p.sx/2, p.y+p.sy/2, p.z+p.sz/2, radius, { seg: 4 });
+    }
+  },
   'sofa-kivik': (b, w, d, h) => {
     const W = w / 2;
     const D = d / 2;
