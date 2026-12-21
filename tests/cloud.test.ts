@@ -10,6 +10,7 @@ import {
   makeInviteLink,
   normalizeProjectUrl,
   parseInvite,
+  parseDefaultShare,
   readCloudConfig,
   validAnonKey,
 } from '../src/storage/cloud';
@@ -128,6 +129,10 @@ describe('실시간 공유: 설정·초대 링크', () => {
     expect(readCloudConfig({ getItem: () => JSON.stringify({ url: URL0, anon: ANON, key: KEY, rev: 3, syncedFp: 'x' }) })?.rev).toBe(3);
     expect(readCloudConfig({ getItem: () => '{"url":"https://bad.com","key":"k"}' })).toBeNull();
     expect(readCloudConfig({ getItem: () => '' })).toBeNull();
+    expect(parseDefaultShare(`abcdefghijklmnop~${ANON}~${KEY}`)).toEqual({ url: URL0, anon: ANON, key: KEY });
+    expect(parseDefaultShare(undefined)).toBeNull();
+    expect(parseDefaultShare('  ')).toBeNull();
+    expect(parseDefaultShare('garbage')).toBeNull();
   });
 });
 

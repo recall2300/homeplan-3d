@@ -27,6 +27,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # 주소만으로 열어도 공유 도면에 연결 (저장소에는 넣지 않고 Actions 비밀값으로 주입 — 빌드 결과 JS에는 포함됨)
+          VITE_HOME_SHARE: ${{ secrets.HOME_SHARE }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

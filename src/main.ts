@@ -4,7 +4,7 @@ import { applyPhotoFixes } from './core/fixes';
 import { applyUserMeasurements } from './core/measurements';
 import { planReconcile } from './core/measure-solver';
 import { isNewVersion } from './core/app-version';
-import { makeInviteLink, parseInvite } from './storage/cloud';
+import { makeInviteLink, parseDefaultShare, parseInvite } from './storage/cloud';
 import { createDefaultStorage } from './storage/storage';
 import { alertDialog, toast } from './ui/dialogs';
 import { App, loadDefaultProject } from './ui/app';
@@ -39,8 +39,10 @@ async function boot(): Promise<void> {
     history.replaceState(null, '', location.pathname + location.search);
     const joined = await app.joinCloud(makeInviteLink(location.href, invite));
     if (!joined) app.startCloudFromStorage();
-  } else {
-    app.startCloudFromStorage();
+  } else if (!app.startCloudFromStorage()) {
+    // 초대 링크 없이 주소만으로 열어도 우리집 공유 도면에 바로 연결 (사용자 결정 2026-12-21, 공유 설정은 배포 시 주입)
+    const def = parseDefaultShare(import.meta.env.VITE_HOME_SHARE as string | undefined);
+    if (def) app.startCloud({ ...def, rev: 0, syncedFp: '' });
   }
   // 휴대폰 등에서 창을 켜 둔 채 다시 볼 때: 서버 최신본 확인 (실시간 신호가 끊겼을 수 있음)
   document.addEventListener('visibilitychange', () => {

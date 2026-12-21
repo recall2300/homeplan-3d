@@ -166,6 +166,12 @@ export function parseInvite(hashOrLink: string): Pick<CloudConfig, 'url' | 'anon
   return url && validAnonKey(anon) && validKey(m[3]) ? { url, anon, key: m[3] } : null;
 }
 
+/** 기본 공유 설정 (빌드 시 VITE_HOME_SHARE = "프로젝트ref~공개키~공유키", 초대 링크 #join= 뒷부분과 같은 형식). 없거나 잘못되면 null */
+export function parseDefaultShare(v: string | undefined): Pick<CloudConfig, 'url' | 'anon' | 'key'> | null {
+  const s = v?.trim();
+  return s ? parseInvite(`join=${s}`) : null;
+}
+
 export function readCloudConfig(kv: { getItem(k: string): string | null } | null): CloudConfig | null {
   try {
     const raw = kv?.getItem(CLOUD_KEY);
