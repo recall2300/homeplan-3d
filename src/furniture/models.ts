@@ -50,6 +50,8 @@ export const MODEL_SPECS: Record<string, ModelSpec> = {
   'robot-steam-ultra': { procedural: true, contact: 0.45 },
   'tvstand-legato-candidate': { procedural: true, contact: 0.3 },
   'tvstand-superhome-candidate': { procedural: true, contact: 0.3 },
+  'sofa-kivik': { procedural: true, contact: 0.55 },
+  'table-stockholm': { procedural: true, contact: 0.12 },
 };
 
 export type GlbState = 'ready' | 'loading' | 'failed' | 'mismatch' | undefined;

@@ -83,6 +83,25 @@ class Builder {
     this.add(slot, g, true);
   }
 
+  /** 수평 타원판 (반경 rx·rz, 두께 y0..y1) — 타원 상판·선반 */
+  ellipse(slot: Slot, x: number, z: number, y0: number, y1: number, rx: number, rz: number, seg = 64, swapUV = false): void {
+    const g = new THREE.CylinderGeometry(1, 1, Math.max(0.5, y1 - y0), seg);
+    g.scale(rx, 1, rz);
+    g.computeVertexNormals();
+    g.translate(x, (y0 + y1) / 2, z);
+    this.add(slot, g, swapUV);
+  }
+
+  /** 두 점 사이 둥근 막대 (반경 ra → rb) — 기울어진 원목 다리·가로대 */
+  rod(slot: Slot, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb = ra, seg = 16): void {
+    const dir = b.clone().sub(a);
+    const g = new THREE.CylinderGeometry(rb, ra, dir.length(), seg);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    g.translate(mid.x, mid.y, mid.z);
+    this.add(slot, g, true);
+  }
+
   sphere(slot: Slot, x: number, y: number, z: number, r: number): void {
     const g = new THREE.SphereGeometry(r, 12, 8);
     g.translate(x, y, z);
@@ -232,6 +251,62 @@ const BUILDERS: Record<string, BuildFn> = {
       const z = sz * (D - 60);
       b.cylY(chrome, x, z, 0, legH, 16, 22, 16);
     }
+  },
+
+  // 이케아 쉬비크 3인 (그란/봄스타드 블랙): 2280×950×830, 좌석 높이 450·깊이 600, 넓은 상자형 팔걸이 240,
+  // 가죽 방석 2 + 등쿠션 2(살짝 뒤로 기움), 안쪽으로 들어간 검은 발 (좌석 = 천연가죽, 몸통 = 인조가죽)
+  'sofa-kivik': (b, w, d, h) => {
+    const W = w / 2;
+    const D = d / 2;
+    const frame = S.base('leatherFaux');
+    const hide = S.base('leather');
+    const foot = 20;
+    const arm = Math.min(240, w * 0.11);
+    const armTop = Math.min(640, h * 0.77);
+    const seatTop = Math.min(450, h * 0.54);
+    const seatT = 160;
+    const backFrame = Math.min(150, d * 0.16);
+    const cushFront = Math.min(350, d * 0.37); // 등쿠션 앞면 (여기서 앞까지 = 좌석 깊이 600)
+    const inner = w - arm * 2;
+    b.rbox(frame, -W + arm - 10, foot, -D + 6, W - arm + 10, seatTop - seatT, D - 6, 12); // 좌석 받침
+    b.rbox(frame, -W + arm - 10, foot, -D, W - arm + 10, armTop, -D + backFrame, 15); // 낮은 등판
+    b.rbox(frame, -W, foot, -D, -W + arm, armTop, D, 22, { seg: 3 }); // 팔걸이 (상자형)
+    b.rbox(frame, W - arm, foot, -D, W, armTop, D, 22, { seg: 3 });
+    const tilt = (6 * Math.PI) / 180;
+    for (let i = 0; i < 2; i++) {
+      const x0 = -W + arm + (inner / 2) * i + 4;
+      const x1 = -W + arm + (inner / 2) * (i + 1) - 4;
+      b.rbox(hide, x0, seatTop - seatT, -D + backFrame, x1, seatTop, D - 4, 40, { seg: 4 }); // 방석
+      const cz0 = -D + backFrame - 30;
+      b.rbox(hide, x0, seatTop - 10, cz0, x1, h - 14, -D + cushFront, 55, { seg: 4, rotX: -tilt }); // 등쿠션
+    }
+    const black = S.fixed('plastic', '#151515');
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = sx * (W - 90);
+      const z = sz * (D - 90);
+      b.rbox(black, x - 30, 0, z - 30, x + 30, foot + 2, z + 30, 3);
+    }
+  },
+
+  // 이케아 스톡홀름 커피테이블 180×59 (호두나무무늬목): 타원 상판(높이 400) + 바깥으로 벌어진 원목 다리 4 + 등나무 엮음 선반(높이 240)
+  'table-stockholm': (b, w, d, h) => {
+    const W = w / 2;
+    const D = d / 2;
+    const wood = S.base('walnut');
+    const topT = Math.min(30, h * 0.08);
+    b.ellipse(wood, 0, 0, h - topT, h, W, D, 64, true); // 결 방향 = 긴 쪽
+    const shelfY = Math.min(240, h * 0.6);
+    const legTop = (sx: number, sz: number) => new THREE.Vector3(sx * Math.max(W * 0.4, W - 260), h - topT, sz * Math.max(D * 0.4, D - 75));
+    const legFoot = (sx: number, sz: number) => new THREE.Vector3(sx * Math.max(W * 0.45, W - 205), 4, sz * Math.max(D * 0.45, D - 40)); // 기운 다리 끝면이 바닥 아래로 나가지 않게 4mm
+    const at = (sx: number, sz: number, y: number) => legFoot(sx, sz).lerp(legTop(sx, sz), y / (h - topT));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.rod(wood, legFoot(sx, sz), legTop(sx, sz), 17, 22);
+    // 선반: 다리 사이 가로대(앞뒤 길게·양끝 짧게) + 등나무 엮음 판
+    const ry = shelfY - 12;
+    for (const sz of [-1, 1]) b.rod(wood, at(-1, sz, ry), at(1, sz, ry), 12);
+    for (const sx of [-1, 1]) b.rod(wood, at(sx, -1, ry), at(sx, 1, ry), 12);
+    const sxr = at(1, 1, ry).x;
+    const szr = at(1, 1, ry).z;
+    b.ellipse(S.fixed('fabric', '#a07a4c'), 0, 0, shelfY - 20, shelfY - 6, sxr + 20, szr - 6, 48);
   },
 
   // 삼성 QNF95 KQ75QNF95AFXKR 스탠드형: 패널 1670×957.4×27.7, 전체 높이 1017.2, 스탠드 발 폭 416.9·깊이 301.2

@@ -91,6 +91,40 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
     }
     case 'bed-frame':
       return [box(-W, 80, -D, W, h, D, 'main'), box(-W, 0, -D, W, Math.max(h + 500, 800), -D + 80, 'main'), ...legs(w, d, 80, 60, 30, 'dark')];
+    case 'sofa-kivik': {
+      // 이케아 쉬비크 3인: 좌석 450·깊이 600, 상자형 팔걸이 240, 낮은 등판 + 등쿠션 2, 검은 발 20
+      const foot = 20;
+      const arm = Math.min(240, w * 0.11);
+      const armTop = Math.min(640, h * 0.77);
+      const seatTop = Math.min(450, h * 0.54);
+      const backFrame = Math.min(150, d * 0.16);
+      const cushFront = Math.min(350, d * 0.37);
+      const inner = w - arm * 2;
+      const parts: FurniturePart[] = [
+        box(-W + arm, foot, -D, W - arm, seatTop - 160, D, 'main'),
+        box(-W + arm, foot, -D, W - arm, armTop, -D + backFrame, 'main'),
+        box(-W, foot, -D, -W + arm, armTop, D, 'main'),
+        box(W - arm, foot, -D, W, armTop, D, 'main'),
+        ...legs(w, d, foot, 60, 60, 'dark'),
+      ];
+      for (let i = 0; i < 2; i++) {
+        const x0 = -W + arm + (inner / 2) * i + 4;
+        const x1 = -W + arm + (inner / 2) * (i + 1) - 4;
+        parts.push(box(x0, seatTop - 160, -D + backFrame, x1, seatTop, D - 4, 'light'));
+        parts.push(box(x0, seatTop, -D + backFrame - 30, x1, h, -D + cushFront, 'light'));
+      }
+      return parts;
+    }
+    case 'table-stockholm': {
+      // 이케아 스톡홀름 180×59: 타원 상판(basic 은 상자) + 다리 4 + 선반(높이 240)
+      const topT = Math.min(30, h * 0.08);
+      const shelfY = Math.min(240, h * 0.6);
+      return [
+        box(-W, h - topT, -D, W, h, D, 'main'),
+        box(-W + 230, shelfY - 20, -D + 70, W - 230, shelfY - 6, D - 70, 'light'),
+        ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => cyl(sx * (W - 230), sz * (D - 60), 0, h - topT, 40, 'main'))),
+      ];
+    }
     case 'sofa-landskrona': {
       // 이케아 란스크로나 3인: 다리 150, 좌석 높이 440, 팔걸이 폭 120, 방석 2 + 버튼 등쿠션 2
       const legH = Math.min(150, h * 0.2);

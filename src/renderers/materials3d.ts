@@ -57,7 +57,7 @@ export const MATERIAL_DEFS: Record<MatKind, MatDef> = {
     label: '천연가죽',
     roughness: 0.5,
     metalness: 0,
-    normal: { kind: 'leather', sizeM: 0.12, scale: 0.55 },
+    normal: { kind: 'leather', sizeM: 0.08, scale: 0.2 },
     rough: { kind: 'leather', sizeM: 0.12, lo: 0.85, hi: 1.15 },
     physical: { clearcoat: 0.15, clearcoatRoughness: 0.55, sheen: 0.2, sheenRoughness: 0.6 },
   },
@@ -65,7 +65,7 @@ export const MATERIAL_DEFS: Record<MatKind, MatDef> = {
     label: '인조가죽',
     roughness: 0.38,
     metalness: 0,
-    normal: { kind: 'leatherFaux', sizeM: 0.06, scale: 0.35 },
+    normal: { kind: 'leatherFaux', sizeM: 0.05, scale: 0.15 },
     physical: { clearcoat: 0.35, clearcoatRoughness: 0.35 },
   },
   fabric: {
