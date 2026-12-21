@@ -1829,6 +1829,29 @@ details.fold[open] > summary::before {
   background: transparent;
   color: var(--fg-2);
 }
+.wall-ctl-val {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  padding: 4px 2px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.wall-ctl-val small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.zoom-btn:disabled {
+  opacity: 0.35;
+}
 .zoom-btn + .zoom-btn {
   border-top: 1px solid var(--border);
 }

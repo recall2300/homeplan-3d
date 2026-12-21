@@ -63,6 +63,7 @@ export class App {
   private bottombar!: HTMLElement;
   private toolbar3d!: HTMLElement;
   private zoomCtl!: HTMLElement;
+  private wallCtl!: HTMLElement;
   private panelHost!: HTMLElement;
   private saveIndicator!: HTMLElement;
   private undoBtn!: HTMLButtonElement;
@@ -132,7 +133,8 @@ export class App {
       button(icon('minus', 20), () => this.zoomStep(1 / 1.35), { class: 'zoom-btn', title: '축소', 'aria-label': '축소' }),
       button(icon('fit', 19), () => this.fitAll(), { class: 'zoom-btn', title: '전체 보기 (F)', 'aria-label': '전체 보기' }),
     );
-    this.stage = h('main', { class: 'stage' }, this.stage2d, this.stage3d, this.toolbar3d, this.zoomCtl);
+    this.wallCtl = h('div', { class: 'zoom-ctl wall-ctl', role: 'group', 'aria-label': '3D 벽 표시 높이', hidden: true });
+    this.stage = h('main', { class: 'stage' }, this.stage2d, this.stage3d, this.toolbar3d, this.zoomCtl, this.wallCtl);
     this.bottombar = h('footer', { class: 'bottombar' });
     this.panelHost = h('div', { class: 'panel-host' });
     this.root.append(
@@ -263,6 +265,7 @@ export class App {
     clear(t);
     const ui = this.store.ui;
     t.hidden = ui.view !== '3d';
+    this.renderWallCtl();
     if (ui.view !== '3d' || !this.r3d) return;
     const r3 = this.r3d;
     const s = this.store.project.settings;
@@ -313,6 +316,40 @@ export class App {
         h('label', { class: 'range' }, '벽 높이', this.range(s.wallDisplayHeight ?? 2300, 100, 3000, 50, (v) => this.store.commit('벽 표시 높이', (p) => (p.settings.wallDisplayHeight = v >= 3000 ? null : v)))),
         h('label', { class: 'range' }, '투명도', this.range(s.wallOpacity * 100, 10, 100, 5, (v) => this.store.commit('벽 투명도', (p) => (p.settings.wallOpacity = v / 100)))),
       ),
+    );
+  }
+
+  /** 3D 오른쪽 아래 벽 높이 −/+ (100mm씩, 끝까지 올리면 실제 높이 = 자르지 않음) */
+  private renderWallCtl(): void {
+    const c = this.wallCtl;
+    clear(c);
+    const show = this.store.ui.view === '3d' && !!this.r3d && !this.r3d.walking && this.store.project.settings.showWalls;
+    c.hidden = !show;
+    if (!show) return;
+    const p = this.store.project;
+    const maxH = Math.max(1000, ...p.walls.filter((w) => w.kind !== 'virtual').map((w) => w.height.value));
+    const cur = p.settings.wallDisplayHeight;
+    const STEP = 100;
+    const MIN = 300;
+    const set = (v: number | null) => this.store.commit('벽 표시 높이', (q) => (q.settings.wallDisplayHeight = v));
+    // 연타해도 화면 갱신 전 값이 아니라 지금 값 기준으로
+    const now = () => this.store.project.settings.wallDisplayHeight;
+    const up = () => {
+      const cur = now();
+      if (cur == null) return;
+      const v = (Math.floor(cur / STEP) + 1) * STEP;
+      set(v >= maxH ? null : v);
+    };
+    const down = () => {
+      const base = now() ?? maxH;
+      set(Math.max(MIN, (Math.ceil(base / STEP) - 1) * STEP));
+    };
+    const label = cur == null ? '천장까지' : `${Math.round(cur / 10)}cm`;
+    put(
+      c,
+      button(icon('plus', 20), up, { class: 'zoom-btn', title: '벽 높게 (100mm)', 'aria-label': '벽 높게', disabled: cur == null }),
+      h('div', { class: 'wall-ctl-val', title: '3D 벽 표시 높이 (보기 전용, 실제 벽 높이는 그대로)' }, h('small', {}, '벽'), label),
+      button(icon('minus', 20), down, { class: 'zoom-btn', title: '벽 낮게 (100mm)', 'aria-label': '벽 낮게', disabled: cur != null && cur <= MIN }),
     );
   }
 
