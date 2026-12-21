@@ -640,6 +640,9 @@ export class Renderer3D {
     const trims: THREE.BufferGeometry[] = [];
     const roomPolys = real ? p.rooms.map((r) => roomPolygon(p, r, vmap)).filter((q) => q.length >= 3) : [];
     const facesRoom = (x: number, y: number) => roomPolys.some((q) => pointInPolygon({ x, y }, q));
+    // 벽을 낮게 잘라 볼 때 잘린 윗부분(실제 천장 높이까지)은 흐린 유리처럼 + 천장 선 → 가구가 천장에 닿아 보이는 착시 방지
+    const ghosts: THREE.BufferGeometry[] = [];
+    const ceilLines: number[] = [];
     if (st.showWalls || walking) {
       for (const w of p.walls) {
         if (w.kind === 'virtual') continue;
@@ -652,6 +655,14 @@ export class Renderer3D {
         const selected = sel?.kind === 'wall' && sel.id === w.id;
         const dim = focusWalls ? !focusWalls.has(w.id) : false;
         const opacity = walking ? 1 : dim ? 0.08 : st.wallOpacity;
+        if (H < realH - 0.5) {
+          const gg = new THREE.BoxGeometry(g.length * MM, (realH - H) * MM, t * MM);
+          const m4 = new THREE.Matrix4().makeRotationY(-angle);
+          m4.setPosition((g.a.x + g.dir.x * (g.length / 2)) * MM, ((H + realH) / 2) * MM, (g.a.y + g.dir.y * (g.length / 2)) * MM);
+          gg.applyMatrix4(m4);
+          ghosts.push(gg);
+          ceilLines.push(g.a.x * MM, realH * MM, g.a.y * MM, g.b.x * MM, realH * MM, g.b.y * MM);
+        }
         const material = selected
           ? this.surface(0x3d85c6, Math.max(opacity, 0.6))
           : this.surface(w.kind === 'exterior' ? (real ? 0xeeebe5 : 0xe6e1d8) : real ? 0xf6f4ef : 0xf3f0ea, opacity, 0.92);
@@ -694,6 +705,20 @@ export class Renderer3D {
         }
       }
       this.buildOpenings(walking, real);
+    }
+    if (ghosts.length) {
+      const merged = mergeGeometries(ghosts, false);
+      ghosts.forEach((gg) => gg.dispose());
+      if (merged) {
+        this.ownedGeoms.push(merged);
+        const ghost = new THREE.Mesh(merged, this.surface(0xd9d4ca, 0.12, 0.9));
+        ghost.renderOrder = 1;
+        this.root.add(ghost);
+      }
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.Float32BufferAttribute(ceilLines, 3));
+      this.ownedGeoms.push(lg);
+      this.root.add(new THREE.LineSegments(lg, this.mat('ceil-line', () => new THREE.LineBasicMaterial({ color: 0x9a9388, transparent: true, opacity: 0.7 }))));
     }
     if (trims.length) {
       const merged = mergeGeometries(trims, false);
