@@ -1,0 +1,7 @@
+[
+ {"name": "냉장고 (삼성 비스포크 키친핏 Max RM70F63R2W, 클린화이트)", "presetKey": "fridge-rm70f63r2w", "x": 7204, "y": 2500, "z": 0, "w": 912, "d": 697, "h": 1853, "rotation": 90},
+ {"name": "세탁건조기 (삼성 비스포크 AI 콤보 WD90H25AHTN1, 실버스틸)", "presetKey": "washer-wd90h25", "x": 9079, "y": 1432, "z": 0, "w": 686, "d": 875, "h": 1110, "rotation": 180},
+ {"name": "정수기 (삼성 비스포크 AI RWP70F15BNWF)", "presetKey": "purifier-rwp70f15", "x": 7250, "y": 360, "z": 850, "w": 170, "d": 480, "h": 500, "rotation": 0},
+ {"name": "인덕션 (삼성 비스포크 AI NZ63DB607CFH, 글램화이트)", "presetKey": "induction-nz63db607", "x": 5443, "y": 2325, "z": 860, "w": 590, "d": 520, "h": 8, "rotation": 90},
+ {"name": "로봇청소기 (삼성 비스포크 AI 스팀 VR70F00SGGS)", "presetKey": "robot-vr70f00", "x": 7950, "y": 1665, "z": 0, "w": 420, "d": 470, "h": 580, "rotation": 180}
+]

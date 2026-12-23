@@ -1,0 +1,11 @@
+[
+ {"name":"침대 프레임 (한샘 포엠 호텔침대 킹, 내추럴오크, 하부서랍 2)","presetKey":"bed-poem-king","x":1175,"y":5885,"z":0,"w":1650,"d":2147,"h":912,"rotation":270,"color":"#c9a578"},
+ {"name":"매트리스 (킹, 지누스 얼티마 30cm)","presetKey":"mattress-king","x":1248,"y":5885,"z":245,"w":1650,"d":2000,"h":300,"rotation":270,"color":"#f1ece2"},
+ {"name":"3인 소파 (이케아 쉬비크, 그란/봄스타드 블랙 가죽)","presetKey":"sofa-kivik","x":4265,"y":6950,"z":0,"w":2270,"d":950,"h":830,"rotation":270,"color":"#1f1f21"},
+ {"name":"커피테이블 (이케아 스톡홀름 180×59, 호두나무무늬목)","presetKey":"table-stockholm","x":5750,"y":6950,"z":0,"w":1800,"d":590,"h":400,"rotation":90,"color":"#6b4a33"},
+ {"name":"일룸 엘렌트 2000 도어·다리형 (SP 화이트)","presetKey":"tv-stand","x":7450,"y":6950,"z":0,"w":2000,"d":411,"h":517,"rotation":90,"color":"#f4f3ef"},
+ {"name":"TV 75인치 (삼성 Neo QLED QNF95 KQ75QNF95AFXKR, 스탠드형)","presetKey":"tv-qnf95-75","x":7450,"y":6950,"z":517,"w":1670,"d":301,"h":1017,"rotation":90,"color":"#2b2b2b"},
+ {"name":"선반 (이케아 칼락스 4×3 + 하부프레임, 드뢰나 수납함 4개)","presetKey":"kallax-4x3","x":8010,"y":7520,"z":0,"w":1470,"d":390,"h":1290,"rotation":270,"color":"#f4f4f2"},
+ {"name":"게이밍 책상 (이케아 우테스펠라레 160×80)","presetKey":"desk-utespelare","x":10085,"y":7450,"z":0,"w":1600,"d":800,"h":750,"rotation":90,"color":"#d9cdb8"},
+ {"name":"사무용 의자 (리바트하움 뉴 테크닉, 블랙)","presetKey":"chair-livart-technic","x":9320,"y":7450,"z":0,"w":705,"d":625,"h":1290,"rotation":270,"color":"#3a3d42"}
+]
