@@ -438,6 +438,47 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         box(-40, h * 0.45, D, -25, h * 0.8, D + 30, 'metal'),
         box(25, h * 0.45, D, 40, h * 0.8, D + 30, 'metal'),
       ];
+    case 'fridge-rm70f63r2w': {
+      // 키친핏 4도어: 위 양문 + 아래 서랍문 2짝, 손잡이 홈(문 윗면) — 판매 사양 912×697×1853
+      const lower = h * 0.38;
+      return [
+        box(-W + 4, 0, -D, W - 4, h - 5, D - 40, 'light'),
+        box(-W + 2, 70, D - 40, -2, lower, D, 'white'),
+        box(2, 70, D - 40, W - 2, lower, D, 'white'),
+        box(-W + 2, lower + 12, D - 40, -2, h - 2, D, 'white'),
+        box(2, lower + 12, D - 40, W - 2, h - 2, D, 'white'),
+        box(-W + 30, lower + 2, D - 14, W - 30, lower + 10, D - 2, 'screen'),
+        box(-W + 30, 0, D - 60, W - 30, 60, D - 30, 'dark'),
+      ];
+    }
+    case 'washer-combo-wd90h25': {
+      // 콤보: 아래 수납함 180 + 본체, 큰 원형 도어(크롬 테), 위 조작부 7인치 화면
+      const base = 180;
+      const dia = Math.min(w, h - base) * 0.78;
+      const zc = base + (h - base) * 0.44;
+      return [
+        box(-W + 3, 0, -D, W - 3, base - 4, D - 10, 'main'),
+        box(-W, base, -D, W, h, D, 'main'),
+        box(-W + 40, h - 140, D - 1, W - 40, h - 40, D + 4, 'metal'),
+        box(-W + 260, h - 130, D + 2, -W + 430, h - 50, D + 6, 'screen'),
+        { ...cyl(0, D + 14, zc - dia / 2, zc + dia / 2, dia, 'metal'), sz: 26 },
+        { ...cyl(0, D + 28, zc - dia * 0.42, zc + dia * 0.42, dia * 0.84, 'screen'), sz: 10 },
+      ];
+    }
+    case 'purifier-rwp70f15':
+      return [
+        box(-W, 0, -D, W, h, D, 'main'),
+        box(-30, h - 140, D, 30, h - 100, D + 90, 'main'),
+        box(-60, 0, D - 10, 60, 14, D + 100, 'metal'),
+        box(-55, h - 80, D, 55, h - 30, D + 4, 'light'),
+      ];
+    case 'induction-nz63db607':
+      return [
+        box(-W, 0, -D, W, h, D, 'white'),
+        { ...cyl(-150, -80, h, h + 1, 230, 'metal') },
+        { ...cyl(150, -80, h, h + 1, 180, 'metal') },
+        { ...cyl(0, 120, h, h + 1, 200, 'metal') },
+      ];
     case 'washer':
     case 'dryer': {
       const dia = Math.min(w, h) * 0.6;

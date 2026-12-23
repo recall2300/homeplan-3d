@@ -7,7 +7,8 @@
  * 새 실측값을 받으면 `USER_MEASUREMENTS`에 추가하고 테스트를 갱신한다.
  */
 import { applySolve, type SizeTarget, solveMeasurements } from './measure-solver';
-import type { Project, Room } from './project';
+import type { Fixture, Furniture, Project, Room } from './project';
+import { activeScenario } from './project';
 import { roomPolygon, roomSize } from '../models/room';
 import { syncWallLengths } from '../models/wall';
 import { fitFixturesToWalls } from './fit-fixtures';
@@ -59,6 +60,103 @@ export const USER_MEMOS: { room: string; key: string; text: string; stale?: RegE
 ];
 
 const findRoom = (p: Project, id: string): Room | undefined => p.rooms.find((r) => r.id === id);
+
+// ───────────── 주방 실측 (2026-12-23, 사진에 적어 보내준 값) ─────────────
+/** 아일랜드: 길이 1160 · 폭 680 · 높이 860 (중심은 그대로) */
+export const ISLAND_MEASURED = { name: '아일랜드 (전기레인지)', w: 680, d: 1160, h: 860 };
+/** 냉장고장: 같은 크기 두 칸, 칸마다 폭 1060 · 깊이 620 · 높이 1900 (위치는 다용도실 문 옆 벽으로 추정) */
+export const FRIDGE_BAY = { width: 1060, depth: 620, height: 1900, panel: 20 };
+const BAY_MEMO = '실측: 냉장고장 두 칸, 칸마다 폭 1060·깊이 620·높이 1900 (사용자). 위치는 다용도실 문 옆 벽으로 추정';
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+function setFixture(f: Fixture, g: Partial<Fixture>): boolean {
+  const same = (Object.keys(g) as (keyof Fixture)[]).every((k) => (typeof g[k] === 'number' ? near(f[k] as number, g[k] as number) : f[k] === g[k]));
+  if (same) return false;
+  Object.assign(f, g);
+  return true;
+}
+
+/** 주방 아일랜드·냉장고장 실측 반영 (멱등). 냉장고장 끝의 유리 장식장 자리는 두 번째 칸이 차지 → 끝 옆판으로 바꿈 */
+function applyKitchenMeasured(p: Project): string[] {
+  const changed: string[] = [];
+  const island = p.fixtures.find((f) => f.name === ISLAND_MEASURED.name);
+  if (island && setFixture(island, { w: ISLAND_MEASURED.w, d: ISLAND_MEASURED.d, h: ISLAND_MEASURED.h, status: 'measured' })) {
+    changed.push('아일랜드 1,160×680×860');
+  }
+  const kitchen = findRoom(p, 'room_kitchen');
+  const side = p.fixtures.find((f) => f.name === '냉장고장 옆판');
+  const divider = p.fixtures.find((f) => f.name === '냉장고장 칸막이');
+  const upper = p.fixtures.find((f) => f.name === '냉장고장 상부장');
+  if (!kitchen || !side || !divider || !upper) return changed;
+  const poly = roomPolygon(p, kitchen);
+  const maxX = Math.max(...poly.map((q) => q.x));
+  const vmap = new Map(p.vertices.map((v) => [v.id, v]));
+  let t = 100;
+  for (const w of p.walls) {
+    const a = vmap.get(w.a);
+    const b = vmap.get(w.b);
+    if (!a || !b || w.kind === 'virtual') continue;
+    if (near(a.x, maxX) && near(b.x, maxX) && Math.min(a.y, b.y) <= side.y && Math.max(a.y, b.y) >= side.y) t = w.thickness.value;
+  }
+  const face = maxX - t / 2;
+  const { width, depth, height, panel } = FRIDGE_BAY;
+  const x = face - depth / 2;
+  // 이미 반영됐으면 옆판 시작점이 기준, 아니면 지금 옆판의 북쪽 끝
+  const y0 = side.status === 'measured' ? side.y - panel / 2 : side.y - side.d / 2;
+  const ceil = kitchen.ceilingHeight.value;
+  const panelAt = (i: number) => y0 + panel / 2 + i * (width + panel);
+  const g = { x, w: depth, d: panel, z: 0, h: height, rotation: 0, status: 'measured' as const, memo: BAY_MEMO };
+  let any = false;
+  any = setFixture(side, { ...g, y: panelAt(0) }) || any;
+  any = setFixture(divider, { ...g, y: panelAt(1) }) || any;
+  let end = p.fixtures.find((f) => f.name === '냉장고장 끝 옆판');
+  const glass = p.fixtures.find((f) => f.name === '주방 장식장 (유리)' && f.status !== 'measured');
+  if (!end && glass) {
+    glass.name = '냉장고장 끝 옆판';
+    end = glass;
+  }
+  if (end) any = setFixture(end, { ...g, y: panelAt(2) }) || any;
+  const total = 2 * width + 3 * panel;
+  any = setFixture(upper, { x, y: y0 + total / 2, w: depth, d: total, z: height, h: Math.max(ceil - height, 100), rotation: 0, status: 'measured', memo: BAY_MEMO }) || any;
+  if (any) changed.push('냉장고장 두 칸 1,060×620×1,900');
+  return changed;
+}
+
+// ───────────── 삼성 가전 (2026-11-30 구매 내역 메일) — 한 번만 배치 ─────────────
+const APPLIANCE_KEY = '삼성 가전 배치(2026-12-23)';
+/** 냉장고·세탁건조기·정수기·인덕션·로봇청소기를 실제 자리(추정)에 한 번 놓음. 지운 뒤 다시 넣지 않도록 주방 메모에 표시 */
+function placeAppliancesOnce(p: Project): string[] {
+  const kitchen = findRoom(p, 'room_kitchen');
+  const util = findRoom(p, 'room_utility2');
+  if (!kitchen || !util || (kitchen.memo ?? '').includes(APPLIANCE_KEY)) return [];
+  const sc = activeScenario(p);
+  if (!sc) return [];
+  const fx = (name: string) => p.fixtures.find((f) => f.name === name);
+  const side = fx('냉장고장 옆판');
+  const island = fx(ISLAND_MEASURED.name);
+  const counter = fx('주방 싱크대');
+  const tap = fx('세탁기 수전 (냉·온)');
+  const kPoly = roomPolygon(p, kitchen);
+  const uPoly = roomPolygon(p, util);
+  const face = Math.max(...kPoly.map((q) => q.x)) - 50;
+  const mk = (id: string, presetKey: string, name: string, w: number, d: number, h: number, x: number, y: number, z: number, rotation: number, color: string, clearanceCheck = true): Furniture => ({
+    id, presetKey, name, brand: '삼성', w, d, h, x, y, z, rotation, color, memo: '위치 추정 (2026-11-30 구매 내역 메일)', locked: false, clearanceCheck, ignoreCollisionWith: [],
+  });
+  const list: Furniture[] = [];
+  if (side) list.push(mk('fu_appl_fridge', 'fridge-rm70f63r2w', '냉장고 (비스포크 AI 키친핏 Max RM70F63R2W)', 912, 697, 1853, face - 15 - 697 / 2, side.y + FRIDGE_BAY.panel / 2 + FRIDGE_BAY.width / 2, 0, 90, '#f1f0ec'));
+  if (tap) list.push(mk('fu_appl_washer', 'washer-combo-wd90h25', '세탁건조기 (비스포크 AI 콤보 WD90H25AHTN1)', 686, 875, 1110, tap.x, tap.y - tap.d / 2 - 20 - 875 / 2, 0, 180, '#a9adb0'));
+  if (counter) list.push(mk('fu_appl_purifier', 'purifier-rwp70f15', '정수기 (비스포크 AI RWP70F15BNWF)', 170, 480, 500, counter.x + counter.w / 2 - 300, counter.y - counter.d / 2 + 30 + 240, counter.h, 0, '#f3f2ee', false));
+  if (island) list.push(mk('fu_appl_induction', 'induction-nz63db607', '인덕션 (비스포크 AI NZ63DB607CFH)', 590, 520, 10, island.x, island.y, island.h, 90, '#ecebe7', false));
+  const uMinX = Math.min(...uPoly.map((q) => q.x));
+  const uMaxY = Math.max(...uPoly.map((q) => q.y));
+  if (!sc.furniture.some((f) => f.presetKey === 'robot-steam-ultra')) {
+    list.push(mk('fu_appl_robot', 'robot-steam-ultra', '로봇청소기 (비스포크 AI 스팀 VR70F00SGGS)', 444, 510, 520, uMinX + 50 + 30 + 222, uMaxY - 50 - 30 - 255, 0, 180, '#e9e9e6', false));
+  }
+  const added = list.filter((f) => !sc.furniture.some((x) => x.id === f.id));
+  sc.furniture.push(...added);
+  kitchen.memo = kitchen.memo ? `${kitchen.memo}\n${APPLIANCE_KEY}: 가전 ${added.length}개` : `${APPLIANCE_KEY}: 가전 ${added.length}개`;
+  return added.length ? [`삼성 가전 ${added.length}개 배치`] : [];
+}
 
 /** 실측값 적용. 바뀐 항목 설명을 반환 (없으면 빈 배열) */
 export function applyUserMeasurements(p: Project): string[] {
@@ -120,6 +218,7 @@ export function applyUserMeasurements(p: Project): string[] {
     Object.assign(fx, { w: f.w, d: f.d, x, y, rotation: 0, status: 'measured' });
     changed.push(`${f.name} ${f.w.toLocaleString('ko-KR')}×${f.d}`);
   }
+  changed.push(...applyKitchenMeasured(p));
   const fitted = fitFixturesToWalls(p);
   if (fitted.length) changed.push(`벽에 박힌 설비 ${fitted.length}개 맞춤`);
   for (const mm of USER_MEMOS) {
@@ -131,6 +230,7 @@ export function applyUserMeasurements(p: Project): string[] {
       .join('\n');
     r.memo = kept ? `${kept}\n${mm.text}` : mm.text;
   }
+  changed.push(...placeAppliancesOnce(p));
   return changed;
 }
 

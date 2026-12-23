@@ -44,11 +44,38 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(JSON.stringify(p)).toBe(snap);
   });
 
-  it('예전 공유본(기기 저장 데이터 예시)도 이미 최신 실측값이다', () => {
+  it('예전 공유본(기기 저장 데이터 예시)에는 주방 실측·가전만 새로 반영된다', () => {
     const p = loadShared();
     expect(applyPhotoFixes(p)).toEqual([]);
+    const first = applyUserMeasurements(p);
+    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전/.test(c))).toBe(true);
     expect(applyUserMeasurements(p)).toEqual([]);
     expectAllMeasured(p);
+  });
+
+  it('주방 실측: 아일랜드 1160×680×860, 냉장고장 두 칸 각 폭 1060·깊이 620·높이 1900', () => {
+    const p = loadDefault();
+    applyPhotoFixes(p);
+    applyUserMeasurements(p);
+    const fx = (n: string) => p.fixtures.find((f) => f.name === n)!;
+    expect([fx('아일랜드 (전기레인지)').w, fx('아일랜드 (전기레인지)').d, fx('아일랜드 (전기레인지)').h]).toEqual([680, 1160, 860]);
+    const ys = ['냉장고장 옆판', '냉장고장 칸막이', '냉장고장 끝 옆판'].map((n) => fx(n).y);
+    expect(Math.round(ys[1] - ys[0] - 20)).toBe(1060);
+    expect(Math.round(ys[2] - ys[1] - 20)).toBe(1060);
+    expect([fx('냉장고장 옆판').w, fx('냉장고장 옆판').h, fx('냉장고장 상부장').z]).toEqual([620, 1900, 1900]);
+    expect(structureIssues(p)).toEqual([]);
+  });
+
+  it('삼성 가전은 한 번만 놓고, 지워도 다시 넣지 않는다', () => {
+    const p = loadDefault();
+    applyPhotoFixes(p);
+    applyUserMeasurements(p);
+    const sc = p.scenarios.find((s) => s.id === p.activeScenarioId)!;
+    const ids = sc.furniture.filter((f) => f.id.startsWith('fu_appl_')).map((f) => f.id).sort();
+    expect(ids).toEqual(['fu_appl_fridge', 'fu_appl_induction', 'fu_appl_purifier', 'fu_appl_robot', 'fu_appl_washer']);
+    sc.furniture = sc.furniture.filter((f) => f.id !== 'fu_appl_washer');
+    expect(applyUserMeasurements(p)).toEqual([]);
+    expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
   });
 
   it('예전 실측값이 저장된 기기 데이터도 새 값으로 바뀐다', () => {
