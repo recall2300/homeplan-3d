@@ -27,3 +27,8 @@ blender -b -P build_blender_scene_v2.py -- scene_v2.json furniture-exact.json �
 ## 비교안: 양문형 냉장고 RS80F64J3F
 - 912×1786×716mm, 623L, 젠틀블랙, 얼음정수기 (판매 사이트 사양). 냉장고장 칸(폭 1060·깊이 620·높이 1900)에 넣은 렌더: `renders/v2-04-kitchen-rs80f.png`, `renders/v2-closeup-09-fridge-rs80f64j3f-rs80f.png`
 - `blender -b -P build_blender_scene_v2.py -- scene_v2.json furniture-exact.json 출력폴더 --extra appliances_rs80f.json --render --only v2-04 --suffix -rs80f`
+
+## 사이트 고화질 보기용 GLB
+- `scripts/export_glb.py` → `public/models/<프리셋 키>.glb` 14개 (가구 9 + 가전 5). 절차적 질감은 평균 색으로 바꾸고, 면이 많은 부품은 줄여서 내보냄.
+- 앱의 `src/furniture/models.ts` `MODEL_SPECS`에 등록 → 3D 품질을 '고화질'로 하면 이 모델로 보임 (기본 보기는 기존 모델).
+- `blender -b -P export_glb.py -- furniture-exact.json appliances.json ../../public/models`

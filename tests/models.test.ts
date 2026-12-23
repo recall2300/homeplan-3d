@@ -168,3 +168,14 @@ describe('GLB 불러오기 → 정규화 (실제 GLTFLoader)', () => {
     cache.dispose();
   });
 });
+
+describe('블렌더 GLB 모델 파일', () => {
+  it('MODEL_SPECS에 등록한 GLB 파일이 public/models에 모두 있다', () => {
+    const files = Object.keys(import.meta.glob('../public/models/*.glb')).map((f) => f.replace('../public/', ''));
+    const missing = Object.entries(MODEL_SPECS)
+      .filter(([k, s]) => s.glb && !k.startsWith('zz-'))
+      .map(([, s]) => s.glb!.url)
+      .filter((u) => !files.includes(u));
+    expect(missing).toEqual([]);
+  });
+});

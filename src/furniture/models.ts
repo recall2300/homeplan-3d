@@ -39,21 +39,35 @@ export interface ModelSpec {
  * 가구별 모델 등록. 여기에 없는 프리셋은 기존 basic 모델만 사용한다 (기존 가구 일괄 변경 금지).
  * GLB 추가: public/models/<key>.glb 를 넣고 glb: { url: 'models/<key>.glb', unit: 'm' } 를 등록.
  */
+/**
+ * blender/scripts/export_glb.py 로 내보낸 모델 (public/models/<key>.glb, m 단위, 정면 +Z, 바닥 가운데 원점).
+ * 손잡이·문·물받이처럼 앞으로 나온 부분, 칼락스 위 수납함처럼 치수 상자를 넘는 부분이 있는 모델은 허용 오차를 넓힘.
+ */
+function blenderGlb(key: string, tolerance?: number): GlbSpec {
+  return tolerance ? { url: `models/${key}.glb`, unit: 'm', tolerance } : { url: `models/${key}.glb`, unit: 'm' };
+}
+
 export const MODEL_SPECS: Record<string, ModelSpec> = {
-  'mattress-king': { procedural: true, contact: 0.5 },
-  'bed-poem-king': { procedural: true, contact: 0.55 },
+  'mattress-king': { procedural: true, glb: blenderGlb('mattress-king'), contact: 0.5 },
+  'bed-poem-king': { procedural: true, glb: blenderGlb('bed-poem-king'), contact: 0.55 },
   'sofa-landskrona': { procedural: true, contact: 0.3 },
-  'tv-qnf95-75': { procedural: true, contact: 0 },
-  'kallax-4x3': { procedural: true, contact: 0.4 },
-  'desk-utespelare': { procedural: true, contact: 0.18 },
-  'chair-livart-technic': { procedural: true, contact: 0.22 },
-  'robot-steam-ultra': { procedural: true, contact: 0.45 },
+  'tv-qnf95-75': { procedural: true, glb: blenderGlb('tv-qnf95-75'), contact: 0 },
+  'kallax-4x3': { procedural: true, glb: blenderGlb('kallax-4x3', 0.3), contact: 0.4 },
+  'desk-utespelare': { procedural: true, glb: blenderGlb('desk-utespelare'), contact: 0.18 },
+  'chair-livart-technic': { procedural: true, glb: blenderGlb('chair-livart-technic', 0.06), contact: 0.22 },
+  'robot-steam-ultra': { procedural: true, glb: blenderGlb('robot-steam-ultra', 0.3), contact: 0.45 },
   'tvstand-legato-candidate': { procedural: true, contact: 0.3 },
   'tvstand-superhome-candidate': { procedural: true, contact: 0.3 },
   'sofa-jesto-4': { procedural: true, contact: 0.35 },
-  'sofa-kivik': { procedural: true, contact: 0.55 },
-  'table-stockholm': { procedural: true, contact: 0.12 },
+  'sofa-kivik': { procedural: true, glb: blenderGlb('sofa-kivik'), contact: 0.55 },
+  'table-stockholm': { procedural: true, glb: blenderGlb('table-stockholm'), contact: 0.12 },
   ...Object.fromEntries(['3', '4'].flatMap((n) => ['white', 'black', 'tan'].map((c) => [`sofa-pave-cloud-${n}-${c}`, { procedural: true, contact: 0.5 }]))),
+  // 블렌더 모델만 있는 가구·가전 (기본 보기는 basic, 고화질에서 GLB)
+  'tv-stand': { glb: blenderGlb('tv-stand'), contact: 0.3 },
+  'fridge-rm70f63r2w': { glb: blenderGlb('fridge-rm70f63r2w'), contact: 0.5 },
+  'washer-combo-wd90h25': { glb: blenderGlb('washer-combo-wd90h25', 0.06), contact: 0.5 },
+  'purifier-rwp70f15': { glb: blenderGlb('purifier-rwp70f15', 0.2), contact: 0.4 },
+  'induction-nz63db607': { glb: blenderGlb('induction-nz63db607', 0.15), contact: 0 },
 };
 
 export type GlbState = 'ready' | 'loading' | 'failed' | 'mismatch' | undefined;
