@@ -839,6 +839,31 @@ def robot_vacuum(b, w=420, d=470, h=580):
     b.cyl("라이다", 80, 119, 140, (0, ry + 80), dark)
 
 
+# [치수] 912×1786×716 (판매 사이트 사양) [사양] 양문형 623L, 젠틀블랙 메탈, 얼음정수기·디스펜서, 오토오픈도어
+# [추정] 디스펜서 위치(왼쪽 냉동실 문 가슴 높이), 문 비율(냉동 45%), 손잡이 없는 평면 도어
+def fridge_side_by_side(b, w=912, d=716, h=1786):
+    door = plain("RS80F_젠틀블랙 도어", "#2b2c2e", 0.35, metal=0.55, coat=0.3)
+    body = plain("RS80F_몸통", "#3a3b3d", 0.5, metal=0.3)
+    gap = plain("RS80F_문 틈", "#0c0c0c", 0.8)
+    disp = plain("RS80F_디스펜서 홈", "#161718", 0.4, metal=0.4)
+    tray = plain("RS80F_물받이", "#5a5c5e", 0.3, metal=0.8)
+    W, D = w / 2, d / 2
+    dt = 50
+    b.box("몸통", (w - 8, d - dt, h - 10), (0, dt / 2, (h - 10) / 2 + 5), body, bevel=6)
+    b.box("다리 덮개", (w - 40, 30, 60), (0, -D + dt + 20, 30), gap, bevel=4)
+    split = -W + w * 0.45  # 왼쪽 냉동, 오른쪽 냉장
+    zl, zh = 70, h
+    b.box("냉동실 도어", (split + W - 3, dt, zh - zl), ((split - W) / 2 - 1.5, -D + dt / 2, (zl + zh) / 2), door, bevel=4, seg=2)
+    b.box("냉장실 도어", (W - split - 3, dt, zh - zl), ((split + W) / 2 + 1.5, -D + dt / 2, (zl + zh) / 2), door, bevel=4, seg=2)
+    b.box("가운데 틈", (4, dt + 2, zh - zl), (split, -D + dt / 2, (zl + zh) / 2), gap)
+    # 얼음·물 디스펜서 (냉동실 문, 가슴 높이)
+    xd = (split - W) / 2
+    b.box("디스펜서 홈", (240, 30, 360), (xd, -D + 12, 1080), disp, bevel=20, seg=3)
+    b.box("물받이", (200, 40, 12), (xd, -D + 10, 910), tray, bevel=4)
+    b.box("디스펜서 레버", (90, 25, 140), (xd, -D + 22, 1130), tray, bevel=8)
+    b.box("조작 패널", (200, 4, 40), (xd, -D - 1, 1300), plain("RS80F_표시창", "#0a0a0a", 0.2, coat=1.0), bevel=3)
+
+
 MODELS = {
     "sofa-kivik": kivik,
     "table-stockholm": stockholm,
@@ -850,6 +875,7 @@ MODELS = {
     "bed-poem-king": poem_bed,
     "mattress-king": ultima_mattress,
     "fridge-rm70f63r2w": fridge_kitchenfit,
+    "fridge-rs80f64j3f": fridge_side_by_side,
     "washer-wd90h25": washer_combo,
     "purifier-rwp70f15": water_purifier,
     "induction-nz63db607": induction,

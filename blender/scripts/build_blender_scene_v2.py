@@ -24,6 +24,7 @@ scene_path, furn_path, out_dir = argv[0], argv[1], argv[2]
 do_render = "--render" in argv
 samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 128
 only = argv[argv.index("--only") + 1] if "--only" in argv else None
+suffix = argv[argv.index("--suffix") + 1] if "--suffix" in argv else ""
 os.makedirs(out_dir, exist_ok=True)
 S = 0.001
 
@@ -576,7 +577,7 @@ if do_render:
         scene.cycles.time_limit = 480.0 if fname[:5] in SMUL else 0.0  # 실내 장면은 8분에서 끊음
         scene.camera = cam
         scene.render.resolution_x, scene.render.resolution_y = rw, rh
-        scene.render.filepath = os.path.join(out_dir, fname)
+        scene.render.filepath = os.path.join(out_dir, fname.replace(".png", suffix + ".png"))
         bpy.ops.render.render(write_still=True)
         print("rendered", fname)
     set_ceiling(False)
