@@ -78,7 +78,7 @@ def floor_texture(nt, bsdf, base, kind):
     brick.inputs["Scale"].default_value = 1.0
     r, g, b, _ = base
     if kind == "wood":
-        # 사용자 사진: 밝은 오크색 좁은 마루 (폭 약 95mm)
+        # 동욱님 사진: 밝은 오크색 좁은 마루 (폭 약 95mm)
         base = rgba("#dacbb6")
         r, g, b, _ = base
         brick.offset = 0.37

@@ -23,3 +23,7 @@ blender -b -P build_blender_scene_v2.py -- scene_v2.json furniture-exact.json �
 ## 추정값
 - 칼락스 위 드뢰나 상자 자리, 매트리스 색, 엘렌트 다리 색·유리문 위치, 침대 서랍 쪽, 소파 쿠션 두께, 의자 등판 곡률
 - 냉장고장 위치(다용도실 문 옆 벽), 가전 위치 전부, 세탁건조기 크기(같은 계열 사양), 정수기·로봇청소기 스테이션 크기
+
+## 비교안: 양문형 냉장고 RS80F64J3F
+- 912×1786×716mm, 623L, 젠틀블랙, 얼음정수기 (판매 사이트 사양). 냉장고장 칸(폭 1060·깊이 620·높이 1900)에 넣은 렌더: `renders/v2-04-kitchen-rs80f.png`, `renders/v2-closeup-09-fridge-rs80f64j3f-rs80f.png`
+- `blender -b -P build_blender_scene_v2.py -- scene_v2.json furniture-exact.json 출력폴더 --extra appliances_rs80f.json --render --only v2-04 --suffix -rs80f`
