@@ -93,6 +93,7 @@ describe('기본 도면 = 예전 공유본', () => {
     applyPhotoFixes(d);
     applyUserMeasurements(d);
     const s = loadShared();
+    applyUserMeasurements(s); // 공유본 이후에 받은 실측(주방)도 같은 방식으로 반영
     const pts = (p: Project) => p.vertices.map((v) => `${v.id}:${Math.round(v.x)},${Math.round(v.y)}`).sort();
     expect(pts(s)).toEqual(pts(d));
     const fx = (p: Project) => p.fixtures.map((f) => `${f.name}:${Math.round(f.x)},${Math.round(f.y)},${f.w},${f.d}`).sort();

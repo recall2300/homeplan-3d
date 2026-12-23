@@ -461,16 +461,16 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
         box(-W, base, -D, W, h, D, 'main'),
         box(-W + 40, h - 140, D - 1, W - 40, h - 40, D + 4, 'metal'),
         box(-W + 260, h - 130, D + 2, -W + 430, h - 50, D + 6, 'screen'),
-        { ...cyl(0, D + 14, zc - dia / 2, zc + dia / 2, dia, 'metal'), sz: 26 },
-        { ...cyl(0, D + 28, zc - dia * 0.42, zc + dia * 0.42, dia * 0.84, 'screen'), sz: 10 },
+        { ...cyl(0, D + 10, zc - dia / 2, zc + dia / 2, dia, 'metal'), sz: 20 },
+        { ...cyl(0, D + 22, zc - dia * 0.42, zc + dia * 0.42, dia * 0.84, 'screen'), sz: 6 },
       ];
     }
     case 'purifier-rwp70f15':
       return [
-        box(-W, 0, -D, W, h, D, 'main'),
-        box(-30, h - 140, D, 30, h - 100, D + 90, 'main'),
-        box(-60, 0, D - 10, 60, 14, D + 100, 'metal'),
-        box(-55, h - 80, D, 55, h - 30, D + 4, 'light'),
+        box(-W, 0, -D, W, h, D - 100, 'main'),
+        box(-30, h - 140, D - 100, 30, h - 100, D - 10, 'main'),
+        box(-60, 0, D - 110, 60, 14, D, 'metal'),
+        box(-55, h - 80, D - 100, 55, h - 30, D - 96, 'light'),
       ];
     case 'induction-nz63db607':
       return [
