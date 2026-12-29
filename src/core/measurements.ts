@@ -38,6 +38,11 @@ export const USER_MEASUREMENTS: RoomDim[] = [
 
 export const USER_CEILINGS: { room: string; value: number }[] = [{ room: 'room_master', value: 2290 }];
 
+/** 실측한 문·창 폭 (받은 순서대로). 가운데 위치는 그대로 두고 폭만 실측값으로 */
+export const USER_OPENINGS: { id: string; name: string; width: number }[] = [
+  { id: 'op19', name: '거실 창', width: 3000 },
+];
+
 /** 실측한 설비: 방 안 모서리(벽면)에 붙여 배치 */
 export const USER_FIXTURES: { id: string; name: string; room: string; w: number; d: number; corner: 'ne' }[] = [
   { id: 'fx11', name: '작은방2 붙박이장', room: 'room_bed2', w: 1560, d: 730, corner: 'ne' },
@@ -223,6 +228,16 @@ export function applyUserMeasurements(p: Project): string[] {
     if (!r || (r.ceilingHeight.status === 'measured' && r.ceilingHeight.value === c.value)) continue;
     r.ceilingHeight = { value: c.value, status: 'measured' };
     changed.push(`${r.name} 천장 ${c.value.toLocaleString('ko-KR')}`);
+  }
+  for (const m of USER_OPENINGS) {
+    const o = p.openings.find((x) => x.id === m.id);
+    const w = o && p.walls.find((x) => x.id === o.wallId);
+    if (!o || !w || (o.width.status === 'measured' && o.width.value === m.width)) continue;
+    const center = o.offset.value + o.width.value / 2;
+    const offset = Math.max(0, Math.min(center - m.width / 2, w.length.value - m.width));
+    o.offset = { value: Math.round(offset), status: o.offset.status };
+    o.width = { value: m.width, status: 'measured' };
+    changed.push(`${o.name ?? m.name} 폭 ${m.width.toLocaleString('ko-KR')}`);
   }
   for (const f of USER_FIXTURES) {
     const fx = p.fixtures.find((x) => x.id === f.id) ?? p.fixtures.find((x) => x.name === f.name);

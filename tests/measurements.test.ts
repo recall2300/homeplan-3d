@@ -49,7 +49,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     const p = loadShared();
     expect(applyPhotoFixes(p)).toEqual([]);
     const first = applyUserMeasurements(p);
-    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전|에어드레서/.test(c))).toBe(true);
+    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전|에어드레서|거실 창 폭/.test(c))).toBe(true);
     expect(applyUserMeasurements(p)).toEqual([]);
     expectAllMeasured(p);
   });
@@ -77,6 +77,20 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     sc.furniture = sc.furniture.filter((f) => f.id !== 'fu_appl_washer');
     expect(applyUserMeasurements(p)).toEqual([]);
     expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
+  });
+
+  it('거실 창 폭 실측 3000: 가운데는 그대로, 한 번만', () => {
+    for (const p of [loadDefault(), loadShared()]) {
+      applyPhotoFixes(p);
+      const before = p.openings.find((o) => o.id === 'op19')!;
+      const c0 = before.offset.value + before.width.value / 2;
+      applyUserMeasurements(p);
+      const o = p.openings.find((x) => x.id === 'op19')!;
+      expect(o.width).toEqual({ value: 3000, status: 'measured' });
+      expect(Math.abs(o.offset.value + 1500 - c0)).toBeLessThan(200);
+      expect(applyUserMeasurements(p)).toEqual([]);
+      expect(structureIssues(p)).toEqual([]);
+    }
   });
 
   it('에어드레서는 작은방 2 서쪽 벽에 한 번만, 방문 열림·다른 가구와 겹치지 않게', () => {
