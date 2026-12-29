@@ -79,18 +79,28 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
   });
 
-  it('거실 창 실측(폭 3000·높이 2100·창턱 250, 위 커튼박스 100): 가운데는 그대로, 한 번만', () => {
+  it('거실 창 실측(폭 3000·높이 2100·창턱 250, 위 커튼박스 100, 양옆 약 420): 거실 가운데, 한 번만', () => {
     for (const p of [loadDefault(), loadShared()]) {
       applyPhotoFixes(p);
-      const before = p.openings.find((o) => o.id === 'op19')!;
-      const c0 = before.offset.value + before.width.value / 2;
       applyUserMeasurements(p);
       const o = p.openings.find((x) => x.id === 'op19')!;
       expect(o.width).toEqual({ value: 3000, status: 'measured' });
       expect([o.height, o.sill]).toEqual([{ value: 2100, status: 'measured' }, { value: 250, status: 'measured' }]);
       expect(p.walls.find((w) => w.id === o.wallId)!.height.value).toBe(2450);
       expect(p.rooms.find((r) => r.id === 'room_living')!.memo).toContain('커튼박스');
-      expect(Math.abs(o.offset.value + 1500 - c0)).toBeLessThan(200);
+      const w = p.walls.find((x) => x.id === o.wallId)!;
+      const ax = p.vertices.find((v) => v.id === w.a)!.x;
+      const size = roomSize(p, p.rooms.find((x) => x.id === 'room_living')!);
+      const east = size.maxX - size.tRight / 2 - (ax - o.offset.value);
+      const west = ax - o.offset.value - 3000 - (size.minX + size.tLeft / 2);
+      expect(Math.abs(east - 435)).toBeLessThanOrEqual(1);
+      expect(Math.abs(west - 435)).toBeLessThanOrEqual(1);
+      // 직전 배포본(메모에 레일 내장이라고 적힌 것)도 새 메모 한 줄로 바뀜
+      const living = p.rooms.find((x) => x.id === 'room_living')!;
+      living.memo = living.memo!.split('\n').map((l) => (l.startsWith('남쪽 창 실측') ? '남쪽 창 실측: 폭 3000. 커튼박스(커튼 레일 내장, 사진).' : l)).join('\n');
+      applyUserMeasurements(p);
+      expect(living.memo).not.toContain('레일 내장');
+      expect(living.memo!.match(/남쪽 창 실측/g)).toHaveLength(1);
       expect(applyUserMeasurements(p)).toEqual([]);
       expect(structureIssues(p)).toEqual([]);
     }
