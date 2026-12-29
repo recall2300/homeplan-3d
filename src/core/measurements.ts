@@ -38,11 +38,11 @@ export const USER_MEASUREMENTS: RoomDim[] = [
 
 export const USER_CEILINGS: { room: string; value: number }[] = [{ room: 'room_master', value: 2290 }];
 
-/** 실측한 문·창 (받은 순서대로). centerIn 이 있으면 그 방 안쪽 폭의 가운데(가로 벽만), 없으면 지금 가운데 위치 유지 */
-export const USER_OPENINGS: { id: string; name: string; width: number; height?: number; sill?: number; headroom?: number; centerIn?: string }[] = [
+/** 실측한 문·창 (받은 순서대로). eastGap 이 있으면 그 방 동쪽 벽면에서 gap 만큼 띄움(가로 벽만), 없으면 지금 가운데 위치 유지 */
+export const USER_OPENINGS: { id: string; name: string; width: number; height?: number; sill?: number; headroom?: number; eastGap?: { room: string; gap: number } }[] = [
   // 창 아래 250 + 창 2100 + 창 위 100 = 커튼박스 안쪽 천장 2450 (사진: 창 위는 평천장보다 움푹 들어간 커튼박스)
-  // 양옆 벽 각 420 정도 (사용자) → 방 안쪽 폭 3870의 가운데에 두면 각 435
-  { id: 'op19', name: '거실 창', width: 3000, height: 2100, sill: 250, headroom: 100, centerIn: 'room_living' },
+  // 양옆 벽: TV 쪽(동) 450 + 창 3000 + 소파 쪽(서) 420 = 거실 가로 실측 3870
+  { id: 'op19', name: '거실 창', width: 3000, height: 2100, sill: 250, headroom: 100, eastGap: { room: 'room_living', gap: 450 } },
 ];
 
 /** 실측한 설비: 방 안 모서리(벽면)에 붙여 배치 */
@@ -60,8 +60,8 @@ export const USER_MEMOS: { room: string; key: string; text: string; stale?: RegE
   },
   {
     room: 'room_living',
-    key: '양옆 벽 각 약 420',
-    text: '남쪽 창 실측: 폭 3000, 높이 2100, 바닥~창 250, 창~커튼박스 천장 100(→ 커튼박스 안 높이 2450), 양옆 벽 각 약 420. 창 위는 평천장보다 들어간 커튼박스(사진). 지금은 블라인드가 달려 있고, 떼고 커튼을 달 예정. 평천장 높이는 미실측.',
+    key: 'TV 쪽 벽 450',
+    text: '남쪽 창 실측: 폭 3000, 높이 2100, 바닥~창 250, 창~커튼박스 천장 100(→ 커튼박스 안 높이 2450), TV 쪽 벽 450·소파 쪽 벽 420. 창 위는 평천장보다 들어간 커튼박스(사진). 지금은 블라인드가 달려 있고, 떼고 커튼을 달 예정. 평천장 높이는 미실측.',
     stale: /^남쪽 창 실측[^\n]*커튼박스[^\n]*$/,
   },
   { room: 'room_bed1', key: '2595', text: '세로 실측 2570 / 작은방2 문 쪽 2620 → 두 방 북·남 벽이 같은 줄이라 평균 2595로 맞춤(사용자 결정).' },
@@ -254,13 +254,13 @@ export function applyUserMeasurements(p: Project): string[] {
       changed.push(`${o.name ?? m.name} 벽 높이 ${top.toLocaleString('ko-KR')}(커튼박스)`);
     }
     let center = o.offset.value + o.width.value / 2;
-    const room = m.centerIn ? findRoom(p, m.centerIn) : undefined;
+    const room = m.eastGap ? findRoom(p, m.eastGap.room) : undefined;
     const wa = p.vertices.find((v) => v.id === w.a);
     const wb = p.vertices.find((v) => v.id === w.b);
-    const centered = !!room && !!wa && !!wb && Math.abs(wa.y - wb.y) < 1;
-    if (centered) {
+    const placed = !!room && !!wa && !!wb && Math.abs(wa.y - wb.y) < 1;
+    if (placed) {
       const z = roomSize(p, room);
-      center = Math.abs((z.minX + z.tLeft / 2 + z.maxX - z.tRight / 2) / 2 - wa.x);
+      center = Math.abs(z.maxX - z.tRight / 2 - m.eastGap!.gap - m.width / 2 - wa.x);
     }
     const wallLen = wa && wb ? Math.hypot(wb.x - wa.x, wb.y - wa.y) : w.length.value;
     const offset = Math.round(Math.max(0, Math.min(center - m.width / 2, wallLen - m.width)));
@@ -269,9 +269,9 @@ export function applyUserMeasurements(p: Project): string[] {
       o.offset = { value: offset, status: o.offset.status };
       changed.push(`${o.name ?? m.name} 폭 ${m.width.toLocaleString('ko-KR')}`);
     }
-    if (centered && (o.offset.status !== 'measured' || Math.abs(o.offset.value - offset) > 1)) {
+    if (placed && (o.offset.status !== 'measured' || Math.abs(o.offset.value - offset) > 1)) {
       o.offset = { value: offset, status: 'measured' };
-      changed.push(`${o.name ?? m.name} 위치 (양옆 여백 같게)`);
+      changed.push(`${o.name ?? m.name} 위치 (동쪽 벽에서 ${m.eastGap!.gap})`);
     }
   }
   for (const f of USER_FIXTURES) {

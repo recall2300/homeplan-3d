@@ -79,7 +79,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
   });
 
-  it('거실 창 실측(폭 3000·높이 2100·창턱 250, 위 커튼박스 100, 양옆 약 420): 거실 가운데, 한 번만', () => {
+  it('거실 창 실측(폭 3000·높이 2100·창턱 250, 위 커튼박스 100, TV 쪽 450·소파 쪽 420), 한 번만', () => {
     for (const p of [loadDefault(), loadShared()]) {
       applyPhotoFixes(p);
       applyUserMeasurements(p);
@@ -93,8 +93,8 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
       const size = roomSize(p, p.rooms.find((x) => x.id === 'room_living')!);
       const east = size.maxX - size.tRight / 2 - (ax - o.offset.value);
       const west = ax - o.offset.value - 3000 - (size.minX + size.tLeft / 2);
-      expect(Math.abs(east - 435)).toBeLessThanOrEqual(1);
-      expect(Math.abs(west - 435)).toBeLessThanOrEqual(1);
+      expect(Math.abs(east - 450)).toBeLessThanOrEqual(1);
+      expect(Math.abs(west - 420)).toBeLessThanOrEqual(1);
       // 직전 배포본(메모에 레일 내장이라고 적힌 것)도 새 메모 한 줄로 바뀜
       const living = p.rooms.find((x) => x.id === 'room_living')!;
       living.memo = living.memo!.split('\n').map((l) => (l.startsWith('남쪽 창 실측') ? '남쪽 창 실측: 폭 3000. 커튼박스(커튼 레일 내장, 사진).' : l)).join('\n');
