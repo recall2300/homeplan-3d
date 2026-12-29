@@ -49,7 +49,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     const p = loadShared();
     expect(applyPhotoFixes(p)).toEqual([]);
     const first = applyUserMeasurements(p);
-    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전|에어드레서|거실 창 폭/.test(c))).toBe(true);
+    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전|에어드레서|거실 창/.test(c))).toBe(true);
     expect(applyUserMeasurements(p)).toEqual([]);
     expectAllMeasured(p);
   });
@@ -79,7 +79,7 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
   });
 
-  it('거실 창 폭 실측 3000: 가운데는 그대로, 한 번만', () => {
+  it('거실 창 실측(폭 3000·높이 2100·창턱 250, 위 커튼박스 100): 가운데는 그대로, 한 번만', () => {
     for (const p of [loadDefault(), loadShared()]) {
       applyPhotoFixes(p);
       const before = p.openings.find((o) => o.id === 'op19')!;
@@ -87,6 +87,9 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
       applyUserMeasurements(p);
       const o = p.openings.find((x) => x.id === 'op19')!;
       expect(o.width).toEqual({ value: 3000, status: 'measured' });
+      expect([o.height, o.sill]).toEqual([{ value: 2100, status: 'measured' }, { value: 250, status: 'measured' }]);
+      expect(p.walls.find((w) => w.id === o.wallId)!.height.value).toBe(2450);
+      expect(p.rooms.find((r) => r.id === 'room_living')!.memo).toContain('커튼박스');
       expect(Math.abs(o.offset.value + 1500 - c0)).toBeLessThan(200);
       expect(applyUserMeasurements(p)).toEqual([]);
       expect(structureIssues(p)).toEqual([]);

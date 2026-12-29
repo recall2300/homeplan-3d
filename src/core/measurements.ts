@@ -39,8 +39,9 @@ export const USER_MEASUREMENTS: RoomDim[] = [
 export const USER_CEILINGS: { room: string; value: number }[] = [{ room: 'room_master', value: 2290 }];
 
 /** 실측한 문·창 폭 (받은 순서대로). 가운데 위치는 그대로 두고 폭만 실측값으로 */
-export const USER_OPENINGS: { id: string; name: string; width: number }[] = [
-  { id: 'op19', name: '거실 창', width: 3000 },
+export const USER_OPENINGS: { id: string; name: string; width: number; height?: number; sill?: number; headroom?: number }[] = [
+  // 창 아래 250 + 창 2100 + 창 위 100 = 커튼박스 안쪽 천장 2450 (사진: 창 위는 평천장보다 움푹 들어간 커튼박스, 레일 내장)
+  { id: 'op19', name: '거실 창', width: 3000, height: 2100, sill: 250, headroom: 100 },
 ];
 
 /** 실측한 설비: 방 안 모서리(벽면)에 붙여 배치 */
@@ -55,6 +56,11 @@ export const USER_MEMOS: { room: string; key: string; text: string; stale?: RegE
     key: '경계를 안방 북쪽 벽 줄로',
     text: '실측: 가로 3870, 세로 4120(북쪽 벽 줄~남쪽 창 벽면). 주방과의 경계를 안방 북쪽 벽 줄로 맞춤, 안방·발코니 사이 벽 두께 110(추정)으로 안방 2970·발코니 1040과 함께 맞춤(사용자 결정).',
     stale: /^실측[^\n]*4120[^\n]*$/,
+  },
+  {
+    room: 'room_living',
+    key: '커튼박스',
+    text: '남쪽 창 실측: 폭 3000, 높이 2100, 바닥~창 250, 창~커튼박스 천장 100(→ 커튼박스 안 높이 2450). 창 위는 평천장보다 들어간 커튼박스(커튼 레일 내장, 사진). 평천장 높이는 미실측.',
   },
   { room: 'room_bed1', key: '2595', text: '세로 실측 2570 / 작은방2 문 쪽 2620 → 두 방 북·남 벽이 같은 줄이라 평균 2595로 맞춤(사용자 결정).' },
   {
@@ -232,7 +238,20 @@ export function applyUserMeasurements(p: Project): string[] {
   for (const m of USER_OPENINGS) {
     const o = p.openings.find((x) => x.id === m.id);
     const w = o && p.walls.find((x) => x.id === o.wallId);
-    if (!o || !w || (o.width.status === 'measured' && o.width.value === m.width)) continue;
+    if (!o || !w) continue;
+    for (const [field, label] of [['height', '높이'], ['sill', '창턱']] as const) {
+      const v = m[field];
+      if (v == null || (o[field].status === 'measured' && o[field].value === v)) continue;
+      o[field] = { value: v, status: 'measured' };
+      changed.push(`${o.name ?? m.name} ${label} ${v.toLocaleString('ko-KR')}`);
+    }
+    // 창 위 커튼박스까지 벽을 올림 (실측 벽 높이는 건드리지 않음)
+    const top = o.sill.value + o.height.value + (m.headroom ?? 0);
+    if (w.height.status !== 'measured' && w.height.value < top) {
+      w.height = { value: top, status: w.height.status };
+      changed.push(`${o.name ?? m.name} 벽 높이 ${top.toLocaleString('ko-KR')}(커튼박스)`);
+    }
+    if (o.width.status === 'measured' && o.width.value === m.width) continue;
     const center = o.offset.value + o.width.value / 2;
     const offset = Math.max(0, Math.min(center - m.width / 2, w.length.value - m.width));
     o.offset = { value: Math.round(offset), status: o.offset.status };
