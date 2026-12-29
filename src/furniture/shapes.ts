@@ -466,10 +466,10 @@ export function furnitureParts(presetKey: string, w: number, d: number, h: numbe
       ];
     }
     case 'airdresser-df90h24r5c': {
-      // 키 큰 한 문짝 의류관리기: 본체 + 앞면 문(오른쪽 세로 손잡이 홈) + 위쪽 작은 표시창 — 크기는 같은 시리즈 DF90H24R4D 595×595×1960
+      // 크리스탈 미러: 흰 본체 + 앞면 전체 거울 문(오른쪽 세로 손잡이 홈) + 위쪽 작은 표시창 — 판매 사양 595×595×1960, 91kg
       return [
-        box(-W + 3, 0, -D, W - 3, h - 3, D - 30, 'light'),
-        box(-W + 2, 20, D - 30, W - 2, h - 2, D, 'main'),
+        box(-W + 3, 0, -D, W - 3, h - 3, D - 30, 'white'),
+        box(-W + 2, 20, D - 30, W - 2, h - 2, D, 'metal'),
         box(W - 40, h * 0.35, D, W - 28, h * 0.7, D + 4, 'dark'),
         box(-60, h - 150, D, 60, h - 110, D + 3, 'screen'),
       ];

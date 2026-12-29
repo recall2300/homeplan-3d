@@ -85,7 +85,13 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     applyUserMeasurements(p);
     const sc = p.scenarios.find((s) => s.id === p.activeScenarioId)!;
     const a = sc.furniture.find((f) => f.id === 'fu_appl_airdresser')!;
-    expect([a.w, a.d, a.h, a.rotation]).toEqual([595, 595, 1960, 270]);
+    expect([a.w, a.d, a.h, a.rotation, a.color]).toEqual([595, 595, 1960, 270, '#b8bdc2']);
+    // 처음 배포본(흰색)으로 이미 놓인 기기 데이터는 크리스탈 미러로 한 번 바뀜
+    a.color = '#ecebe6';
+    expect(applyUserMeasurements(p)).toEqual(['에어드레서 색상: 크리스탈 미러']);
+    expect(a.color).toBe('#b8bdc2');
+    expect(a.name).toContain('크리스탈 미러');
+    expect(applyUserMeasurements(p)).toEqual([]);
     expect(a.x - 595 / 2).toBeCloseTo(10540 + 50 + 20);
     expect(a.y - 595 / 2).toBeGreaterThanOrEqual(5714.9 + 50 + 900);
     const issues = validatePlacement(p).issues.filter((i) => i.furnitureId === a.id && i.severity === 'error');
