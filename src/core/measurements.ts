@@ -158,6 +158,30 @@ function placeAppliancesOnce(p: Project): string[] {
   return added.length ? [`삼성 가전 ${added.length}개 배치`] : [];
 }
 
+// ───────────── 에어드레서 (2026-12-29 주문) — 현관 쪽 작은방 2에 한 번만 배치 ─────────────
+const AIRDRESSER_KEY = '에어드레서 배치(2026-12-29)';
+/** 작은방 2 서쪽 벽, 방문이 열리는 범위 바로 남쪽(정면은 방 안쪽 = 동쪽). 지운 뒤 다시 넣지 않도록 방 메모에 표시 */
+function placeAirdresserOnce(p: Project): string[] {
+  const room = findRoom(p, 'room_bed2');
+  if (!room || (room.memo ?? '').includes(AIRDRESSER_KEY)) return [];
+  const sc = activeScenario(p);
+  if (!sc) return [];
+  const poly = roomPolygon(p, room);
+  const west = Math.min(...poly.map((q) => q.x)) + 50; // 작은방1 사이 벽 100
+  const north = Math.min(...poly.map((q) => q.y)) + 50;
+  const W = 595;
+  const id = 'fu_appl_airdresser';
+  if (!sc.furniture.some((f) => f.id === id || f.presetKey === 'airdresser-df90h24r5c')) {
+    sc.furniture.push({
+      id, presetKey: 'airdresser-df90h24r5c', name: '에어드레서 (비스포크 AI 대용량 DF90H24R5C)', brand: '삼성',
+      w: W, d: W, h: 1960, x: west + 20 + W / 2, y: north + 900 + 150 + W / 2, z: 0, rotation: 270, color: '#ecebe6',
+      memo: '크기는 같은 시리즈 DF90H24R4D 기준(595×595×1960, 91kg) · 위치 추정 (2026-12-29 주문)', locked: false, clearanceCheck: true, ignoreCollisionWith: [],
+    });
+  }
+  room.memo = room.memo ? `${room.memo}\n${AIRDRESSER_KEY}` : AIRDRESSER_KEY;
+  return ['에어드레서 배치 (작은방 2)'];
+}
+
 /** 실측값 적용. 바뀐 항목 설명을 반환 (없으면 빈 배열) */
 export function applyUserMeasurements(p: Project): string[] {
   const changed: string[] = [];
@@ -231,6 +255,7 @@ export function applyUserMeasurements(p: Project): string[] {
     r.memo = kept ? `${kept}\n${mm.text}` : mm.text;
   }
   changed.push(...placeAppliancesOnce(p));
+  changed.push(...placeAirdresserOnce(p));
   return changed;
 }
 

@@ -5,6 +5,7 @@ import { planReconcile } from '../src/core/measure-solver';
 import { applyUserMeasurements, USER_CEILINGS, USER_FIXTURES, USER_MEASUREMENTS } from '../src/core/measurements';
 import type { Project } from '../src/core/project';
 import { roomSize } from '../src/models/room';
+import { validatePlacement } from '../src/validation/placement';
 import { parseProjectJson } from '../src/storage/storage';
 import { loadDefault } from './helpers';
 import sharedJson from './fixtures/old-saved-project.json';
@@ -44,11 +45,11 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     expect(JSON.stringify(p)).toBe(snap);
   });
 
-  it('예전 공유본(기기 저장 데이터 예시)에는 주방 실측·가전만 새로 반영된다', () => {
+  it('예전 공유본(기기 저장 데이터 예시)에는 주방 실측·가전·에어드레서만 새로 반영된다', () => {
     const p = loadShared();
     expect(applyPhotoFixes(p)).toEqual([]);
     const first = applyUserMeasurements(p);
-    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전/.test(c))).toBe(true);
+    expect(first.every((c) => /아일랜드|냉장고장|삼성 가전|에어드레서/.test(c))).toBe(true);
     expect(applyUserMeasurements(p)).toEqual([]);
     expectAllMeasured(p);
   });
@@ -72,10 +73,26 @@ describe('사용자 실측값 (채팅으로 받은 값이 기준)', () => {
     applyUserMeasurements(p);
     const sc = p.scenarios.find((s) => s.id === p.activeScenarioId)!;
     const ids = sc.furniture.filter((f) => f.id.startsWith('fu_appl_')).map((f) => f.id).sort();
-    expect(ids).toEqual(['fu_appl_fridge', 'fu_appl_induction', 'fu_appl_purifier', 'fu_appl_robot', 'fu_appl_washer']);
+    expect(ids).toEqual(['fu_appl_airdresser', 'fu_appl_fridge', 'fu_appl_induction', 'fu_appl_purifier', 'fu_appl_robot', 'fu_appl_washer']);
     sc.furniture = sc.furniture.filter((f) => f.id !== 'fu_appl_washer');
     expect(applyUserMeasurements(p)).toEqual([]);
     expect(sc.furniture.some((f) => f.id === 'fu_appl_washer')).toBe(false);
+  });
+
+  it('에어드레서는 작은방 2 서쪽 벽에 한 번만, 방문 열림·다른 가구와 겹치지 않게', () => {
+    const p = loadShared();
+    applyPhotoFixes(p);
+    applyUserMeasurements(p);
+    const sc = p.scenarios.find((s) => s.id === p.activeScenarioId)!;
+    const a = sc.furniture.find((f) => f.id === 'fu_appl_airdresser')!;
+    expect([a.w, a.d, a.h, a.rotation]).toEqual([595, 595, 1960, 270]);
+    expect(a.x - 595 / 2).toBeCloseTo(10540 + 50 + 20);
+    expect(a.y - 595 / 2).toBeGreaterThanOrEqual(5714.9 + 50 + 900);
+    const issues = validatePlacement(p).issues.filter((i) => i.furnitureId === a.id && i.severity === 'error');
+    expect(issues).toEqual([]);
+    sc.furniture = sc.furniture.filter((f) => f.id !== a.id);
+    expect(applyUserMeasurements(p)).toEqual([]);
+    expect(sc.furniture.some((f) => f.id === a.id)).toBe(false);
   });
 
   it('예전 실측값이 저장된 기기 데이터도 새 값으로 바뀐다', () => {

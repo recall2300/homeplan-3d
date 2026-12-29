@@ -34,6 +34,7 @@ export const PRESETS: FurniturePreset[] = [
   { key: 'washer-combo-wd90h25', name: '세탁건조기 (삼성 비스포크 AI 콤보 25/20kg WD90H25AHTN1, 실버스틸, 수납함 포함)', category: '가전', w: 686, d: 875, h: 1110, color: '#a9adb0', mine: true },
   { key: 'purifier-rwp70f15', name: '정수기 (삼성 비스포크 AI 냉온정 RWP70F15BNWF)', category: '가전', w: 170, d: 480, h: 500, color: '#f3f2ee', mine: true, clearanceCheck: false },
   { key: 'induction-nz63db607', name: '인덕션 (삼성 비스포크 AI 3구 NZ63DB607CFH, 글램화이트)', category: '가전', w: 590, d: 520, h: 10, color: '#ecebe7', mine: true, clearanceCheck: false },
+  { key: 'airdresser-df90h24r5c', name: '에어드레서 (삼성 비스포크 AI 대용량 5~9벌 DF90H24R5C)', category: '가전', w: 595, d: 595, h: 1960, color: '#ecebe6', mine: true },
   { key: 'robot-steam-ultra', name: '로봇청소기 (삼성 비스포크 AI 스팀, 스테이션 + 본체)', category: '가전', w: 444, d: 510, h: 520, color: '#e9e9e6', mine: true, clearanceCheck: false },
   { key: 'bed-poem-king', name: '침대 프레임 (한샘 포엠 호텔침대 킹 기본형+서랍, 내추럴오크)', category: '침실', w: 1650, d: 2147, h: 912, color: '#c9a578', mine: true, supportHeight: 245 },
   { key: 'tvstand-legato-candidate', name: '[후보] 거실장 (일룸 레가토 2000폭 AV장, 다크우드+그레이매트, 권장하중 50kg)', category: '거실', w: 2000, d: 411, h: 400, color: '#4a3428', mine: true },
